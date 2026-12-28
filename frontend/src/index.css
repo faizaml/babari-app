@@ -1,0 +1,254 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* Monochrome Gray, Silver & Crisp White Palette (matching uploaded visual ref) */
+  --color-sky-ambient: #ECEFF3;
+  --color-lavender-ambient: #F3F4F6;
+  --color-crisp-white: #F7F8FA;
+  --color-midnight-navy: #12151C;
+  --color-obsidian-code: #181C24;
+  --color-slate-ink: #1F242E;
+  --color-royal-blue: #374151;
+  --color-cyan-glow: #E5E7EB;
+  --color-cyan-deep: #9CA3AF;
+
+  --color-emerald-safe: #10B981;
+  --color-emerald-bg: #ECFDF5;
+  --color-emerald-text: #047857;
+
+  --color-amber-warn: #F59E0B;
+  --color-amber-bg: #FFFBEB;
+  --color-amber-text: #B45309;
+
+  --color-coral-danger: #EF4444;
+  --color-coral-bg: #FEF2F2;
+  --color-coral-text: #B91C1C;
+
+  --color-light-primary: #1F242E;
+  --color-light-secondary-container: #ECEFF3;
+  --color-light-surface-container-lowest: #FFFFFF;
+  --color-light-surface-container-low: #F3F4F6;
+  --color-light-surface-container: #E5E7EB;
+  --color-light-on-surface-variant: #525866;
+  --color-light-outline: #717784;
+  --color-light-outline-variant: #E6E8EC;
+
+  --radius-bento: 20px;
+  --radius-shell: 26px;
+}
+
+:root {
+  color-scheme: light;
+}
+
+.babari-ambient-bg {
+  background-color: #E5E8EC;
+  background-image:
+    radial-gradient(at 8% 12%, #FFFFFF 0px, transparent 48%),
+    radial-gradient(at 92% 8%, #D8DCE2 0px, transparent 50%),
+    radial-gradient(at 52% 96%, #ECEFF3 0px, transparent 55%);
+  background-attachment: fixed;
+}
+
+.babari-shell {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(246, 247, 249, 0.94) 55%, rgba(238, 240, 244, 0.95) 100%);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 24px 54px -18px rgba(15, 20, 28, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+.babari-sidebar-dark {
+  background: linear-gradient(180deg, #161A22 0%, #11141B 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 22px 48px -14px rgba(15, 20, 28, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.babari-bento {
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 249, 251, 0.92) 100%);
+  border: 1px solid rgba(226, 230, 236, 0.95);
+  box-shadow: 0 8px 24px -10px rgba(15, 20, 28, 0.07);
+}
+
+.babari-hero-card {
+  background: linear-gradient(135deg, #11141B 0%, #1E2430 58%, #3A4250 100%);
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 18px 36px -14px rgba(17, 20, 27, 0.42);
+}
+
+.babari-hero-card::after {
+  content: "";
+  position: absolute;
+  top: -35%;
+  right: -18%;
+  width: 260px;
+  height: 260px;
+  background: radial-gradient(circle, rgba(226, 232, 240, 0.24) 0%, transparent 68%);
+  pointer-events: none;
+}
+
+.babari-obsidian-code {
+  background: #141820;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.babari-approve-gradient {
+  background: linear-gradient(135deg, #059669 0%, #10B981 100%);
+}
+
+/* Native <dialog> scroll containment & backdrop */
+dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+  border: none;
+  padding: 0;
+  background: transparent;
+  max-width: min(94vw, 720px);
+  width: 100%;
+  overflow: visible;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(17, 20, 27, 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* Tactile button sheen effect */
+.babari-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.babari-sheen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.22) 48%,
+    transparent 76%
+  );
+  transform: translateX(-120%);
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.babari-sheen:hover::before {
+  transform: translateX(120%);
+}
+
+/* High contrast accessible focus ring */
+:where(a, button, input, select, textarea, [tabindex="0"]):focus-visible {
+  outline: 2.5px solid #374151;
+  outline-offset: 2px;
+}
+
+/* Visually hidden helper for screen readers */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Subtle live dot pulse respecting reduced motion */
+@keyframes babariPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(1.25); }
+}
+
+.babari-live-dot {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: babariPulse 2.2s ease-in-out infinite;
+  }
+}
+
+/* Smooth GPU-composited moving gray-white gradient & 3D emblem keyframes */
+@keyframes babariMeshDriftA {
+  0%, 100% { transform: translate3d(-6%, -4%, 0) scale(1); }
+  50% { transform: translate3d(8%, 6%, 0) scale(1.16); }
+}
+
+@keyframes babariMeshDriftB {
+  0%, 100% { transform: translate3d(6%, 5%, 0) scale(1.08); }
+  50% { transform: translate3d(-9%, -5%, 0) scale(0.95); }
+}
+
+@keyframes babariMeshSweep {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@keyframes babariRingSpin {
+  from { transform: rotateX(70deg) rotateY(14deg) rotateZ(0deg); }
+  to { transform: rotateX(70deg) rotateY(14deg) rotateZ(360deg); }
+}
+
+@keyframes babariRingSpinReverse {
+  from { transform: rotateX(64deg) rotateY(-46deg) rotateZ(360deg); }
+  to { transform: rotateX(64deg) rotateY(-46deg) rotateZ(0deg); }
+}
+
+@keyframes babariHaloBreathe {
+  0%, 100% { opacity: 0.72; transform: scale(0.96); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+
+.babari-mesh-blob-a {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: babariMeshDriftA 14s ease-in-out infinite;
+  }
+}
+
+.babari-mesh-blob-b {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: babariMeshDriftB 18s ease-in-out infinite;
+  }
+}
+
+.babari-gradient-text-flow {
+  background-size: 220% 220%;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: babariMeshSweep 7s ease-in-out infinite;
+  }
+}
+
+.babari-ring-spin {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: babariRingSpin 16s linear infinite;
+  }
+}
+
+.babari-ring-spin-reverse {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: babariRingSpinReverse 22s linear infinite;
+  }
+}
+
+.babari-halo-breathe {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: babariHaloBreathe 5.5s ease-in-out infinite;
+  }
+}
+
+.babari-motion-paused,
+.babari-motion-paused * {
+  animation-play-state: paused !important;
+}

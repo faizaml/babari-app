@@ -1,0 +1,93 @@
+"""FastAPI application entrypoint for babari backend."""
+
+from __future__ import annotations
+
+import sys
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+BACKEND_DIR = Path(__file__).resolve().parent
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import inspect, text
+
+from config import settings
+from database import Base, SessionLocal, engine
+from routers.agent import router as agent_router
+from routers.approvals import router as approvals_router
+from routers.auth import router as auth_router
+from routers.dashboard import router as dashboard_router
+from routers.ingest import router as ingest_router
+from routers.orders import router as orders_router
+from routers.simulate import router as simulate_router
+from seed import seed_demo_data
+
+
+def _ensure_lightweight_migrations() -> None:
+    """Add newly introduced columns to existing SQLite tables without data loss."""
+    inspector = inspect(engine)
+    if "users" in inspector.get_table_names():
+        user_cols = {col["name"] for col in inspector.get_columns("users")}
+        if "business_type" not in user_cols:
+            with engine.begin() as conn:
+                conn.execute(
+                    text(
+                        "ALTER TABLE users ADD COLUMN business_type VARCHAR(80) NOT NULL DEFAULT 'Kopi & Minuman'"
+                    )
+                )
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Initialize SQLite tables, apply lightweight migrations, and seed demo data on startup."""
+    Base.metadata.create_all(bind=engine)
+    _ensure_lightweight_migrations()
+    db = SessionLocal()
+    try:
+        seed_demo_data(db)
+    finally:
+        db.close()
+    yield
+
+
+app = FastAPI(
+    title="babari API",
+    description="Autonomous Profit & Cashflow Agent Backend for UMKM",
+    version="0.2.0",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=list(settings.cors_origins),
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(auth_router)
+app.include_router(dashboard_router)
+app.include_router(orders_router)
+app.include_router(simulate_router)
+app.include_router(ingest_router)
+app.include_router(agent_router)
+app.include_router(approvals_router)
+
+
+@app.get("/", tags=["Health"])
+def root() -> dict[str, str]:
+    """Root service info endpoint."""
+    return {
+        "service": "babari API",
+        "tagline": "Connecting Value. Creating More.",
+        "status": "running",
+    }
+
+
+@app.get("/api/health", tags=["Health"])
+def health_check() -> dict[str, str]:
+    """Health check endpoint."""
+    return {"status": "ok"}
