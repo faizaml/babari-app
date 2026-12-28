@@ -29,14 +29,40 @@ from seed import seed_demo_data
 def _ensure_lightweight_migrations() -> None:
     """Add newly introduced columns to existing SQLite tables without data loss."""
     inspector = inspect(engine)
-    if "users" in inspector.get_table_names():
+    table_names = set(inspector.get_table_names())
+    if "users" in table_names:
         user_cols = {col["name"] for col in inspector.get_columns("users")}
-        if "business_type" not in user_cols:
-            with engine.begin() as conn:
+        with engine.begin() as conn:
+            if "business_type" not in user_cols:
                 conn.execute(
                     text(
                         "ALTER TABLE users ADD COLUMN business_type VARCHAR(80) NOT NULL DEFAULT 'Kopi & Minuman'"
                     )
+                )
+            if "qris_image_url" not in user_cols:
+                conn.execute(
+                    text("ALTER TABLE users ADD COLUMN qris_image_url TEXT")
+                )
+    if "orders" in table_names:
+        order_cols = {col["name"] for col in inspector.get_columns("orders")}
+        with engine.begin() as conn:
+            if "payment_status" not in order_cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE orders ADD COLUMN payment_status VARCHAR(24) NOT NULL DEFAULT 'LUNAS'"
+                    )
+                )
+            if "payment_ref" not in order_cols:
+                conn.execute(
+                    text("ALTER TABLE orders ADD COLUMN payment_ref VARCHAR(64)")
+                )
+            if "cash_received" not in order_cols:
+                conn.execute(
+                    text("ALTER TABLE orders ADD COLUMN cash_received FLOAT")
+                )
+            if "change_amount" not in order_cols:
+                conn.execute(
+                    text("ALTER TABLE orders ADD COLUMN change_amount FLOAT")
                 )
 
 

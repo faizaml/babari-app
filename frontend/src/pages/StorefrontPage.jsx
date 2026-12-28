@@ -10,6 +10,8 @@ import {
   Package,
   Pencil,
   Plus,
+  QrCode,
+  ReceiptText,
   Search,
   ShoppingBag,
   Sparkles,
@@ -25,6 +27,9 @@ import {
   TactileButton,
   useToast,
 } from '../components/MotionPrimitives';
+import QrisPaymentModal from '../components/QrisPaymentModal';
+import ReceiptModal from '../components/ReceiptModal';
+import { useAuth } from '../context/AuthContext';
 import { useAutoPolling } from '../hooks/useAutoPolling';
 import {
   approvalsApi,
@@ -49,6 +54,7 @@ const EMPTY_MENU_FORM = {
 const PAYMENT_METHODS = ['QRIS', 'TUNAI', 'TRANSFER'];
 
 export default function StorefrontPage() {
+  const { user, refreshMe } = useAuth();
   const { showToast } = useToast();
   const menuModalTitleId = useId();
 
@@ -69,11 +75,19 @@ export default function StorefrontPage() {
   const [cart, setCart] = useState([]); // [{ sku, quantity }]
   const [customerName, setCustomerName] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('QRIS');
+  const [cashReceived, setCashReceived] = useState('');
   const [orderNotes, setOrderNotes] = useState('');
   const [submittingOrder, setSubmittingOrder] = useState(false);
 
+  // Payment & Receipt Modals
+  const [qrisOrder, setQrisOrder] = useState(null);
+  const [receiptOrder, setReceiptOrder] = useState(null);
+  const [merchantQrisUrl, setMerchantQrisUrl] = useState(null);
+
   // Kitchen Display
   const [updatingOrderId, setUpdatingOrderId] = useState(null);
+
+  const effectiveQrisUrl = merchantQrisUrl ?? user?.qris_image_url ?? null;
 
   const loadStorefront = useCallback(async () => {
     try {
@@ -202,25 +216,49 @@ export default function StorefrontPage() {
   );
   const cartItemCount = cart.reduce((sum, entry) => sum + entry.quantity, 0);
 
+  const parsedCash = Number(cashReceived || 0);
+  const cashChange =
+    paymentMethod === 'TUNAI' && cashReceived !== ''
+      ? parsedCash - cartTotal
+      : null;
+
   const handleCheckout = async () => {
     if (cart.length === 0 || submittingOrder) return;
+    if (paymentMethod === 'TUNAI' && cashReceived !== '' && parsedCash < cartTotal) {
+      showToast('Uang diterima kurang dari total tagihan.', 'error');
+      return;
+    }
     setSubmittingOrder(true);
     try {
-      const order = await ordersApi.create({
+      const payload = {
         customer_name: customerName.trim() || 'Pelanggan Umum',
         payment_method: paymentMethod,
         notes: orderNotes.trim() || null,
         items: cart.map((c) => ({ sku_id: c.sku.id, quantity: c.quantity })),
-      });
+      };
+      if (paymentMethod === 'TUNAI' && cashReceived !== '') {
+        payload.cash_received = parsedCash;
+      }
+      const order = await ordersApi.create(payload);
       setCart([]);
       setCustomerName('');
       setOrderNotes('');
-      showToast(
-        `Pesanan ${order.order_code} lunas (${paymentMethod}) — stok otomatis terpotong!`,
-        'success'
-      );
+      setCashReceived('');
       await loadStorefront();
-      setActiveTab('kitchen');
+
+      if (order.payment_status === 'MENUNGGU_BAYAR') {
+        setQrisOrder(order);
+        showToast(
+          `Tagihan ${order.order_code} (${paymentMethod}) siap dibayar.`,
+          'info'
+        );
+      } else {
+        setReceiptOrder(order);
+        showToast(
+          `Pesanan ${order.order_code} LUNAS (${paymentMethod}) — stok otomatis terpotong!`,
+          'success'
+        );
+      }
     } catch (err) {
       showToast(err.message || 'Gagal memproses pembayaran', 'error');
       await loadStorefront();
@@ -658,6 +696,62 @@ export default function StorefrontPage() {
                   </div>
                 </div>
 
+                {paymentMethod === 'TUNAI' && (
+                  <div className="rounded-[12px] bg-[#F3F4F6] border border-[#E6E8EC] p-3 flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label htmlFor="pos-cash-in" className="text-[11px] font-semibold text-[#12151C]">
+                        Uang Diterima
+                      </label>
+                      {cartTotal > 0 && (
+                        <div className="flex items-center gap-1">
+                          {[cartTotal, 50000, 100000].map((preset, i) => (
+                            <button
+                              key={`${preset}-${i}`}
+                              type="button"
+                              onClick={() => setCashReceived(String(preset))}
+                              className="px-2 py-0.5 rounded-full bg-white border border-[#D8DCE2] text-[10px] font-semibold text-[#374151] hover:bg-[#ECEFF3] cursor-pointer tabular-nums"
+                            >
+                              {i === 0 ? 'Pas' : `${preset / 1000}rb`}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <input
+                      id="pos-cash-in"
+                      type="number"
+                      min="0"
+                      placeholder="Masukkan nominal tunai (opsional)"
+                      value={cashReceived}
+                      onChange={(e) => setCashReceived(e.target.value)}
+                      className="rounded-[10px] border border-[#D8DCE2] bg-white px-3 py-1.5 text-xs tabular-nums"
+                    />
+                    {cashChange !== null && (
+                      <div className="flex items-center justify-between text-xs pt-0.5">
+                        <span className="text-[#525866]">Kembalian</span>
+                        <span
+                          className={`font-bold tabular-nums ${
+                            cashChange < 0 ? 'text-coral-text' : 'text-emerald-text'
+                          }`}
+                        >
+                          {cashChange < 0
+                            ? `Kurang ${formatIDR(Math.abs(cashChange))}`
+                            : formatIDR(cashChange)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {paymentMethod === 'QRIS' && (
+                  <div className="rounded-[12px] bg-[#F3F4F6] border border-[#E6E8EC] px-3 py-2 flex items-center gap-2 text-[11px] text-[#374151]">
+                    <QrCode className="w-4 h-4 shrink-0 text-[#12151C]" aria-hidden="true" />
+                    <span>
+                      Kode {effectiveQrisUrl ? 'QRIS toko' : 'QRIS preview'} muncul setelah klik tombol bayar.
+                    </span>
+                  </div>
+                )}
+
                 <input
                   type="text"
                   placeholder="Catatan dapur (opsional, mis. less sugar)"
@@ -677,18 +771,24 @@ export default function StorefrontPage() {
                 </div>
 
                 <TactileButton
-                  variant="approve"
+                  variant={paymentMethod === 'TUNAI' ? 'approve' : 'primary'}
                   onClick={handleCheckout}
                   disabled={cart.length === 0 || submittingOrder}
                   className="w-full py-3 text-sm"
                 >
                   {submittingOrder ? (
                     <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  ) : paymentMethod === 'QRIS' ? (
+                    <QrCode className="w-4 h-4" aria-hidden="true" />
                   ) : (
                     <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                   )}
                   <span>
-                    {submittingOrder ? 'Memproses...' : 'Bayar Sekarang'}
+                    {submittingOrder
+                      ? 'Memproses...'
+                      : paymentMethod === 'QRIS'
+                        ? 'Tampilkan QRIS & Bayar'
+                        : 'Bayar Sekarang'}
                   </span>
                 </TactileButton>
               </div>
@@ -750,6 +850,17 @@ export default function StorefrontPage() {
                             <span className="block text-[11px] text-light-outline">
                               {formatDateTimeID(order.created_at)} • {order.payment_method}
                             </span>
+                            <span
+                              className={`mt-1 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                (order.payment_status || 'LUNAS') === 'LUNAS'
+                                  ? 'bg-emerald-bg text-emerald-text'
+                                  : 'bg-amber-bg text-amber-text border border-amber-warn/30'
+                              }`}
+                            >
+                              {(order.payment_status || 'LUNAS') === 'LUNAS'
+                                ? 'LUNAS'
+                                : 'MENUNGGU BAYAR'}
+                            </span>
                           </div>
 
                           <span
@@ -798,10 +909,32 @@ export default function StorefrontPage() {
                       <div className="pt-2 border-t border-light-outline-variant/70 flex flex-col gap-2">
                         <div className="flex items-center justify-between text-xs">
                           <span className="text-light-outline">Total</span>
-                          <span className="font-bold text-midnight-navy tabular-nums">
-                            {formatIDR(order.total_amount)}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-midnight-navy tabular-nums">
+                              {formatIDR(order.total_amount)}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setReceiptOrder(order)}
+                              title="Lihat struk digital"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F3F4F6] hover:bg-[#E5E8EC] border border-[#DDE1E7] text-[10.5px] font-semibold text-[#12151C] cursor-pointer"
+                            >
+                              <ReceiptText className="w-3 h-3" aria-hidden="true" />
+                              Struk
+                            </button>
+                          </div>
                         </div>
+
+                        {(order.payment_status || 'LUNAS') !== 'LUNAS' && (
+                          <button
+                            type="button"
+                            onClick={() => setQrisOrder(order)}
+                            className="w-full py-2 rounded-full bg-amber-bg hover:bg-amber-bg/80 border border-amber-warn/40 text-amber-text text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                          >
+                            <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Buka {order.payment_method} / Konfirmasi Bayar</span>
+                          </button>
+                        )}
 
                         {isWaiting && (
                           <TactileButton
@@ -979,6 +1112,31 @@ export default function StorefrontPage() {
           </div>
         </form>
       </ModalDialog>
+
+      <QrisPaymentModal
+        open={Boolean(qrisOrder)}
+        onClose={() => setQrisOrder(null)}
+        order={qrisOrder}
+        storeName={storeName}
+        qrisImageUrl={effectiveQrisUrl}
+        onQrisUpdated={async (url) => {
+          setMerchantQrisUrl(url);
+          await refreshMe();
+        }}
+        onPaymentConfirmed={async (paidOrder) => {
+          setQrisOrder(null);
+          setReceiptOrder(paidOrder);
+          await loadStorefront();
+          setActiveTab('kitchen');
+        }}
+      />
+
+      <ReceiptModal
+        open={Boolean(receiptOrder)}
+        onClose={() => setReceiptOrder(null)}
+        order={receiptOrder}
+        storeName={storeName}
+      />
     </AppShell>
   );
 }

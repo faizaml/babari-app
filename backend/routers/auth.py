@@ -29,6 +29,7 @@ from schemas import (
     GuardrailUpdateRequest,
     LoginRequest,
     ProfileUpdateRequest,
+    QrisUpdateRequest,
     RegisterRequest,
     ResetPasswordRequest,
     SimpleMessageResponse,
@@ -56,6 +57,7 @@ def _build_user_response(db: Session, user: User) -> UserResponse:
         business_type=getattr(user, "business_type", None) or "Kopi & Minuman",
         min_margin_pct=float(user.min_margin_pct),
         deadstock_days=int(user.deadstock_days),
+        qris_image_url=getattr(user, "qris_image_url", None),
         sku_count=int(sku_count),
     )
 
@@ -161,6 +163,31 @@ def update_guardrails(
         current_user.business_type = payload.business_type.strip()
     current_user.min_margin_pct = float(payload.min_margin_pct)
     current_user.deadstock_days = int(payload.deadstock_days)
+    db.commit()
+    db.refresh(current_user)
+    return _build_user_response(db, current_user)
+
+
+@router.patch("/qris", response_model=UserResponse)
+def update_qris_image(
+    payload: QrisUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> UserResponse:
+    """Save or clear the merchant static QRIS image (data URL or HTTPS URL)."""
+    raw = (payload.qris_image_url or "").strip()
+    if raw and not (
+        raw.startswith("data:image/png;base64,")
+        or raw.startswith("data:image/jpeg;base64,")
+        or raw.startswith("data:image/jpg;base64,")
+        or raw.startswith("data:image/webp;base64,")
+        or raw.startswith("https://")
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Format QRIS harus PNG/JPG/WEBP atau URL https:// yang valid.",
+        )
+    current_user.qris_image_url = raw or None
     db.commit()
     db.refresh(current_user)
     return _build_user_response(db, current_user)

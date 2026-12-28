@@ -1,7 +1,8 @@
-"""POS Mini Orders & Kitchen Display endpoints (/api/orders)."""
+"""POS Mini Orders, QRIS/Cash payment tracking & Kitchen Display endpoints (/api/orders)."""
 
 from __future__ import annotations
 
+import secrets
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -26,7 +27,8 @@ def create_order(
 ) -> OrderOut:
     """
     Create a POS order inside one atomic transaction and automatically deduct SKU stock.
-    Also resets days_unsold = 0 on purchased SKUs.
+    - TUNAI is marked LUNAS immediately and validates cash_received >= total_amount if given.
+    - QRIS / TRANSFER are created as MENUNGGU_BAYAR until confirmed via /confirm-payment.
     """
     payment_method = payload.payment_method.strip().upper()
     if payment_method not in ALLOWED_PAYMENTS:
@@ -35,7 +37,6 @@ def create_order(
             detail="Metode bayar tidak valid. Pilih QRIS, TUNAI, atau TRANSFER.",
         )
 
-    # Aggregate quantities per sku_id in case duplicate lines are passed
     qty_by_sku: dict[int, int] = {}
     for line in payload.items:
         qty_by_sku[line.sku_id] = qty_by_sku.get(line.sku_id, 0) + int(line.quantity)
@@ -53,7 +54,6 @@ def create_order(
             detail="Sebagian menu tidak ditemukan di katalog toko Anda.",
         )
 
-    # Verify stock availability atomically before mutating
     for sku_id, qty in qty_by_sku.items():
         sku = sku_map[sku_id]
         if sku.stock < qty:
@@ -80,7 +80,6 @@ def create_order(
         subtotal = round(unit_price * qty, 2)
         total_amount += subtotal
 
-        # Automatic stock deduction & deadstock counter reset
         sku.stock = int(sku.stock) - qty
         sku.days_unsold = 0
         sku.updated_at = now
@@ -96,12 +95,40 @@ def create_order(
             )
         )
 
+    total_amount = round(total_amount, 2)
+
+    cash_received: float | None = None
+    change_amount: float | None = None
+    payment_status = "LUNAS"
+    payment_ref: str | None = None
+
+    if payment_method == "TUNAI":
+        if payload.cash_received is not None:
+            cash_received = round(float(payload.cash_received), 2)
+            if cash_received < total_amount:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Uang diterima kurang dari total pembayaran.",
+                )
+            change_amount = round(cash_received - total_amount, 2)
+        else:
+            cash_received = total_amount
+            change_amount = 0.0
+    else:
+        payment_status = "MENUNGGU_BAYAR"
+        prefix = "QRIS" if payment_method == "QRIS" else "TRF"
+        payment_ref = f"{prefix}-{now.strftime('%m%d')}-{secrets.token_hex(3).upper()}"
+
     order = Order(
         user_id=current_user.id,
         order_code=order_code,
         customer_name=(payload.customer_name or "Pelanggan Umum").strip() or "Pelanggan Umum",
         payment_method=payment_method,
-        total_amount=round(total_amount, 2),
+        payment_status=payment_status,
+        payment_ref=payment_ref,
+        cash_received=cash_received,
+        change_amount=change_amount,
+        total_amount=total_amount,
         status="MENUNGGU",
         notes=payload.notes.strip() if payload.notes else None,
         created_at=now,
@@ -119,6 +146,34 @@ def create_order(
     )
     assert created is not None
     return OrderOut.model_validate(created)
+
+
+@router.post("/{order_id}/confirm-payment", response_model=OrderOut)
+def confirm_order_payment(
+    order_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> OrderOut:
+    """Confirm QRIS/Transfer payment and mark order as LUNAS."""
+    order = (
+        db.query(Order)
+        .options(joinedload(Order.items))
+        .filter(Order.id == order_id, Order.user_id == current_user.id)
+        .first()
+    )
+    if order is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Pesanan tidak ditemukan.",
+        )
+
+    if order.payment_status != "LUNAS":
+        order.payment_status = "LUNAS"
+        order.updated_at = datetime.now(timezone.utc)
+        db.commit()
+        db.refresh(order)
+
+    return OrderOut.model_validate(order)
 
 
 @router.get("", response_model=list[OrderOut])

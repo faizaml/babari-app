@@ -132,7 +132,12 @@ class UserResponse(BaseModel):
     business_type: str = "Kopi & Minuman"
     min_margin_pct: float
     deadstock_days: int
+    qris_image_url: str | None = None
     sku_count: int = 0
+
+
+class QrisUpdateRequest(BaseModel):
+    qris_image_url: str | None = Field(default=None, max_length=2_500_000)
 
 
 class AuthResponse(BaseModel):
@@ -505,6 +510,7 @@ class OrderItemInput(BaseModel):
 class OrderCreateRequest(BaseModel):
     customer_name: str = Field(default="Pelanggan Umum", max_length=120)
     payment_method: str = Field(default="QRIS", max_length=32)
+    cash_received: float | None = Field(default=None, ge=0)
     notes: str | None = Field(default=None, max_length=500)
     items: list[OrderItemInput] = Field(min_length=1)
 
@@ -529,6 +535,10 @@ class OrderOut(BaseModel):
     order_code: str
     customer_name: str
     payment_method: str
+    payment_status: str = "LUNAS"
+    payment_ref: str | None = None
+    cash_received: float | None = None
+    change_amount: float | None = None
     total_amount: float
     status: str
     notes: str | None

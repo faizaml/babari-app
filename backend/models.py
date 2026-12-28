@@ -37,6 +37,7 @@ class User(Base):
     business_type = Column(String(80), nullable=False, default="Kopi & Minuman")
     min_margin_pct = Column(Float, nullable=False, default=15.0)
     deadstock_days = Column(Integer, nullable=False, default=20)
+    qris_image_url = Column(Text, nullable=True)
 
     skus = relationship("SKU", back_populates="user", cascade="all, delete-orphan")
     orders = relationship("Order", back_populates="user", cascade="all, delete-orphan")
@@ -153,6 +154,10 @@ class Order(Base):
     order_code = Column(String(32), nullable=False, index=True)
     customer_name = Column(String(120), nullable=False, default="Pelanggan Umum")
     payment_method = Column(String(32), nullable=False, default="QRIS")
+    payment_status = Column(String(24), nullable=False, default="LUNAS", index=True)
+    payment_ref = Column(String(64), nullable=True)
+    cash_received = Column(Float, nullable=True)
+    change_amount = Column(Float, nullable=True)
     total_amount = Column(Float, nullable=False, default=0.0)
     status = Column(String(24), nullable=False, default="MENUNGGU", index=True)
     notes = Column(Text, nullable=True)

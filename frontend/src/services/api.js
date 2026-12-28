@@ -95,6 +95,11 @@ export const authApi = {
     request('/api/auth/guardrails', { method: 'PATCH', body: payload }),
   updateProfile: (payload) =>
     request('/api/auth/profile', { method: 'PATCH', body: payload }),
+  updateQris: (qrisImageUrl) =>
+    request('/api/auth/qris', {
+      method: 'PATCH',
+      body: { qris_image_url: qrisImageUrl },
+    }),
   changePassword: (payload) =>
     request('/api/auth/change-password', { method: 'POST', body: payload }),
   forgotPassword: (email) =>
@@ -133,6 +138,8 @@ export const dashboardApi = {
 export const ordersApi = {
   create: (payload) =>
     request('/api/orders', { method: 'POST', body: payload }),
+  confirmPayment: (id) =>
+    request(`/api/orders/${id}/confirm-payment`, { method: 'POST', body: {} }),
   list: (status = '') =>
     request(`/api/orders${status ? `?status=${encodeURIComponent(status)}` : ''}`),
   updateStatus: (id, status) =>
