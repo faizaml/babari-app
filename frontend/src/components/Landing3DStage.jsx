@@ -13,27 +13,7 @@ function smoothstep(edge0, edge1, x) {
   return t * t * (3 - 2 * t);
 }
 
-// Precompute icosahedron geometry for the Hero / About orbital centerpiece
-const PHI = (1 + Math.sqrt(5)) / 2;
-const ICO_VERTS = [
-  [-1, PHI, 0], [1, PHI, 0], [-1, -PHI, 0], [1, -PHI, 0],
-  [0, -1, PHI], [0, 1, PHI], [0, -1, -PHI], [0, 1, -PHI],
-  [PHI, 0, -1], [PHI, 0, 1], [-PHI, 0, -1], [-PHI, 0, 1],
-].map(([x, y, z]) => {
-  const l = Math.hypot(x, y, z);
-  return [x / l, y / l, z / l];
-});
-
-const ICO_EDGES = [];
-for (let i = 0; i < ICO_VERTS.length; i += 1) {
-  for (let j = i + 1; j < ICO_VERTS.length; j += 1) {
-    const [x1, y1, z1] = ICO_VERTS[i];
-    const [x2, y2, z2] = ICO_VERTS[j];
-    if (Math.hypot(x1 - x2, y1 - y2, z1 - z2) < 1.15) ICO_EDGES.push([i, j]);
-  }
-}
-
-// Deterministic pseudo-random helper for consistent star/tunnel placement
+// Deterministic pseudo-random helper
 function mulberry32(seed) {
   let a = seed;
   return function rand() {
@@ -47,93 +27,65 @@ function mulberry32(seed) {
 
 const rand = mulberry32(20261228);
 
-// Ambient depth dust / stars for Obsidian & Horizon chapters
-const PARTICLES = Array.from({ length: 140 }, () => ({
-  x: (rand() - 0.5) * 2.4,
-  y: (rand() - 0.5) * 2.2,
-  z: rand() * 3.0 + 0.3,
-  r: rand() * 1.9 + 0.6,
-  twinkle: rand() * Math.PI * 2,
+// 150 subtle silver/white stars with depth parallax & cursor repulsion
+const STARS = Array.from({ length: 150 }, () => ({
+  x: rand(),
+  y: rand(),
+  depth: 0.35 + rand() * 0.9,
+  r: 0.55 + rand() * 1.45,
+  phase: rand() * Math.PI * 2,
+  speed: 1.0 + rand() * 2.2,
 }));
 
-// Floating architectural data blocks inside the infinite 3D tunnel (Lusion-inspired!)
-// Monochrome silver/white dominant + restrained babari semantic glows (emerald / amber / coral)
-const TUNNEL_PALETTE = [
-  'rgba(241,245,249,',
-  'rgba(203,213,225,',
-  'rgba(148,163,184,',
-  'rgba(226,232,240,',
-  'rgba(16,185,129,', // emerald margin-safe accent
-  'rgba(245,158,11,', // amber dead-stock accent
-  'rgba(239,68,68,',  // coral price-spike accent
+// Precompute 4 concentric 3D metallic gimbal rings (4 × 60 = 240 quads)
+const GIMBAL_SEGMENTS = 60;
+const GIMBAL_RINGS = [
+  { rFrac: 0.18, halfWFrac: 0.024, sx: 0.42, sy: 0.65, sz: 0.18, baseX: 0.55, baseY: 0.3, baseZ: 0.15 },
+  { rFrac: 0.255, halfWFrac: 0.03, sx: -0.34, sy: 0.48, sz: -0.22, baseX: 0.85, baseY: -0.45, baseZ: 0.4 },
+  { rFrac: 0.33, halfWFrac: 0.036, sx: 0.26, sy: -0.38, sz: 0.15, baseX: 0.4, baseY: 0.62, baseZ: -0.35 },
+  { rFrac: 0.41, halfWFrac: 0.042, sx: -0.18, sy: 0.28, sz: -0.14, baseX: 0.68, baseY: -0.25, baseZ: 0.25 },
 ];
 
-const TUNNEL_BLOCKS = Array.from({ length: 170 }, (_, idx) => {
-  const wall = idx % 4; // 0: top, 1: right, 2: bottom, 3: left
-  const spread = (rand() - 0.5) * 2.2;
-  const dist = 0.88 + rand() * 0.62;
-  let bx = 0;
-  let by = 0;
-  let w = 0.14 + rand() * 0.22;
-  let h = 0.04 + rand() * 0.09;
-  if (wall === 0) {
-    bx = spread;
-    by = -dist;
-  } else if (wall === 1) {
-    bx = dist * 1.25;
-    by = spread * 0.72;
-    const tmp = w;
-    w = h * 0.85;
-    h = tmp * 0.85;
-  } else if (wall === 2) {
-    bx = spread;
-    by = dist;
-  } else {
-    bx = -dist * 1.25;
-    by = spread * 0.72;
-    const tmp = w;
-    w = h * 0.85;
-    h = tmp * 0.85;
-  }
-  const colorPick = rand();
-  const color =
-    colorPick < 0.72
-      ? TUNNEL_PALETTE[Math.floor(rand() * 4)]
-      : colorPick < 0.86
-        ? TUNNEL_PALETTE[4]
-        : colorPick < 0.94
-          ? TUNNEL_PALETTE[5]
-          : TUNNEL_PALETTE[6];
+// Unit circle lookup for crisp gimbal ring geometry
+const CIRCLE_COS = [];
+const CIRCLE_SIN = [];
+for (let i = 0; i <= GIMBAL_SEGMENTS; i += 1) {
+  const theta = (i / GIMBAL_SEGMENTS) * Math.PI * 2;
+  CIRCLE_COS.push(Math.cos(theta));
+  CIRCLE_SIN.push(Math.sin(theta));
+}
 
-  return {
-    x: bx,
-    y: by,
-    zOffset: rand(),
-    w,
-    h,
-    color,
-    bright: rand() > 0.62,
-  };
+// Precompute 3D circle points for Scene 3 horizon gyroscope rings
+const GYRO_SEGMENTS = 56;
+const GYRO_POINTS = Array.from({ length: GYRO_SEGMENTS }, (_, i) => {
+  const a = (i / GYRO_SEGMENTS) * Math.PI * 2;
+  return [Math.cos(a), Math.sin(a)];
 });
 
-// Subtle orbital diamond prisms for the dark hero orbit chapter
-const ORBIT_SHARDS = Array.from({ length: 18 }, (_, i) => ({
-  angle: (i / 18) * Math.PI * 2,
-  radiusX: 0.44 + rand() * 0.44,
-  radiusY: 0.26 + rand() * 0.34,
-  speed: (rand() > 0.5 ? 1 : -1) * (0.14 + rand() * 0.18),
-  size: 5 + rand() * 11,
-  phase: rand() * Math.PI * 2,
-}));
+// Rotate vector by Euler XYZ (local ring frame -> world camera frame)
+function rotateEuler(x, y, z, cx, sx, cy, sy, cz, sz) {
+  // Rotate Z
+  const x1 = x * cz - y * sz;
+  const y1 = x * sz + y * cz;
+  const z1 = z;
+  // Rotate X
+  const y2 = y1 * cx - z1 * sx;
+  const z2 = y1 * sx + z1 * cx;
+  const x2 = x1;
+  // Rotate Y
+  return [
+    x2 * cy + z2 * sy,
+    y2,
+    -x2 * sy + z2 * cy,
+  ];
+}
 
 /**
- * Full-viewport, scroll-synchronized 3D canvas environment for the babari Landing Page.
- * Four seamless chapters inspired by Lusion.co, themed in babari's monochrome obsidian,
- * silver-gray, and crisp white palette:
- *   0.00 - 0.20 : Ethereal Silver Mist & rising lattice
- *   0.20 - 0.46 : Deep Obsidian Orbit & floating icosahedron centerpiece
- *   0.46 - 0.76 : Infinite 3D Data Tunnel rushing forward with scroll
- *   0.76 - 1.00 : Serene Silver-Obsidian Horizon & glass prism ring
+ * Full-viewport 60fps HTML5 <canvas> 3D environment for /welcome, combining:
+ *   Scene 1 (0.00 - 0.36): Glowing Monochrome Planetary Eclipse Horizon & Liquid Silver Plasma Arc
+ *   Scene 2 (0.20 - 0.74): 4 Concentric 3D Volumetric Metallic Gimbal Rings + Pearl-Silver Core Sphere
+ *   Scene 3 (0.64 - 1.00): Luminous Silver Horizon Dome & Tilted 3D Gyroscope Rings
+ * Plus interactive cursor-repelling starfield, silky comet trail, and expanding click ripples.
  */
 export default function Landing3DStage({
   scrollProgressRef,
@@ -141,7 +93,17 @@ export default function Landing3DStage({
   reducedMotion = false,
 }) {
   const canvasRef = useRef(null);
-  const pointerRef = useRef({ tx: 0, ty: 0, x: 0, y: 0 });
+  const pointerRef = useRef({
+    tx: 0,
+    ty: 0,
+    x: 0,
+    y: 0,
+    screenX: typeof window !== 'undefined' ? window.innerWidth * 0.5 : 500,
+    screenY: typeof window !== 'undefined' ? window.innerHeight * 0.45 : 350,
+    sx: typeof window !== 'undefined' ? window.innerWidth * 0.5 : 500,
+    sy: typeof window !== 'undefined' ? window.innerHeight * 0.45 : 350,
+    active: false,
+  });
   const pausedRef = useRef(paused);
 
   useEffect(() => {
@@ -171,19 +133,64 @@ export default function Landing3DStage({
     };
 
     const onPointerMove = (e) => {
-      pointerRef.current.tx = (e.clientX / Math.max(1, width)) * 2 - 1;
-      pointerRef.current.ty = (e.clientY / Math.max(1, height)) * 2 - 1;
+      const ptr = pointerRef.current;
+      ptr.screenX = e.clientX;
+      ptr.screenY = e.clientY;
+      ptr.tx = (e.clientX / Math.max(1, width)) * 2 - 1;
+      ptr.ty = (e.clientY / Math.max(1, height)) * 2 - 1;
+      ptr.active = true;
     };
 
     const onPointerLeave = () => {
-      pointerRef.current.tx = 0;
-      pointerRef.current.ty = 0;
+      const ptr = pointerRef.current;
+      ptr.tx = 0;
+      ptr.ty = 0;
+      ptr.active = false;
     };
 
     resize();
     window.addEventListener('resize', resize);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
-    window.addEventListener('pointerleave', onPointerLeave);
+    window.addEventListener('pointerleave', onLeaveSafe(onPointerLeave));
+
+    const drawQuad = (quad) => {
+      const { p0, p1, p2, p3, fill, stroke } = quad;
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.lineTo(p3.x, p3.y);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 0.65;
+      ctx.stroke();
+    };
+
+    const drawGyroRing = (cx, cy, radius, rotX, rotY, rotZ, strokeColor, lineWidth = 1.2) => {
+      const cosX = Math.cos(rotX);
+      const sinX = Math.sin(rotX);
+      const cosY = Math.cos(rotY);
+      const sinY = Math.sin(rotY);
+      const cosZ = Math.cos(rotZ);
+      const sinZ = Math.sin(rotZ);
+      const fov = radius * 3.8;
+
+      ctx.beginPath();
+      for (let i = 0; i <= GYRO_SEGMENTS; i += 1) {
+        const [ux, uz] = GYRO_POINTS[i % GYRO_SEGMENTS];
+        const [wx, wy, wz] = rotateEuler(ux * radius, 0, uz * radius, cosX, sinX, cosY, sinY, cosZ, sinZ);
+        const s = fov / (fov + wz);
+        const sx = cx + wx * s;
+        const sy = cy + wy * s;
+        if (i === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = lineWidth;
+      ctx.stroke();
+    };
 
     const drawFrame = (now) => {
       const dt = Math.min(0.05, (now - lastNow) * 0.001);
@@ -197,437 +204,386 @@ export default function Landing3DStage({
       smoothScroll = reducedMotion ? rawScroll : lerp(smoothScroll, rawScroll, 0.09);
 
       const ptr = pointerRef.current;
-      ptr.x = lerp(ptr.x, pausedRef.current || reducedMotion ? 0 : ptr.tx, 0.06);
-      ptr.y = lerp(ptr.y, pausedRef.current || reducedMotion ? 0 : ptr.ty, 0.06);
+      ptr.x = lerp(ptr.x, pausedRef.current || reducedMotion ? 0 : ptr.tx, 0.07);
+      ptr.y = lerp(ptr.y, pausedRef.current || reducedMotion ? 0 : ptr.ty, 0.07);
+      ptr.sx = lerp(ptr.sx, ptr.screenX, 0.16);
+      ptr.sy = lerp(ptr.sy, ptr.screenY, 0.16);
 
-      // Chapter blend weights
-      // Dark immersion ramps ON from 0.14 -> 0.28, stays dark through tunnel, softens to crisp silver-white at 0.80 -> 0.94
-      const toDark = smoothstep(0.12, 0.28, smoothScroll);
-      const outToLight = smoothstep(0.79, 0.94, smoothScroll);
-      const darkness = toDark * (1 - outToLight);
-
-      const mistWeight = 1 - smoothstep(0.10, 0.27, smoothScroll);
-      const orbitWeight =
-        smoothstep(0.14, 0.28, smoothScroll) * (1 - smoothstep(0.42, 0.56, smoothScroll));
-      const tunnelWeight =
-        smoothstep(0.40, 0.53, smoothScroll) * (1 - smoothstep(0.71, 0.83, smoothScroll));
-      const horizonWeight = smoothstep(0.74, 0.88, smoothScroll);
-
-      // 1. Interpolated Canvas Background (Crisp White/Silver ↔ Deep Obsidian Void)
-      const bgR = Math.round(lerp(244, 11, darkness));
-      const bgG = Math.round(lerp(246, 13, darkness));
-      const bgB = Math.round(lerp(249, 19, darkness));
-      ctx.fillStyle = `rgb(${bgR},${bgG},${bgB})`;
-      ctx.fillRect(0, 0, width, height);
-
-      const cx = width * 0.5 + ptr.x * 26;
-      const cy = height * 0.5 + ptr.y * 18;
       const minDim = Math.min(width, height);
 
-      // 2. CHAPTER 0: Ethereal Flowing Gray & White Liquid Gradient + Soft Waves
-      if (mistWeight > 0.01) {
-        ctx.save();
-        ctx.globalAlpha = mistWeight;
+      // Blend weights across the 3 dramatic monochrome 3D scenes
+      const eclipseWeight = 1 - smoothstep(0.22, 0.38, smoothScroll);
+      const gimbalWeight =
+        smoothstep(0.18, 0.32, smoothScroll) * (1 - smoothstep(0.64, 0.78, smoothScroll));
+      const horizonWeight = smoothstep(0.62, 0.78, smoothScroll);
 
-        // Animated sweeping gray-white base wash
-        const washAngle = animTime * 0.18 + ptr.x * 0.25;
-        const baseWash = ctx.createLinearGradient(
-          width * (0.5 - Math.cos(washAngle) * 0.55),
-          height * (0.5 - Math.sin(washAngle) * 0.55),
-          width * (0.5 + Math.cos(washAngle) * 0.55),
-          height * (0.5 + Math.sin(washAngle) * 0.55)
-        );
-        baseWash.addColorStop(0, '#FFFFFF');
-        baseWash.addColorStop(0.38, '#E7EBEF');
-        baseWash.addColorStop(0.68, '#CFD5DE');
-        baseWash.addColorStop(1, '#F8F9FB');
-        ctx.fillStyle = baseWash;
-        ctx.fillRect(0, 0, width, height);
+      // 0. Unified Deep Obsidian-Silver Space Backdrop
+      const bg = ctx.createLinearGradient(0, 0, 0, height);
+      bg.addColorStop(0, '#07090D');
+      bg.addColorStop(0.52, '#0F131B');
+      bg.addColorStop(1, '#141923');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, width, height);
 
-        // Moving volumetric silver-gray fluid orb A
-        const orbAx = width * (0.24 + Math.sin(animTime * 0.42) * 0.18) + ptr.x * 46;
-        const orbAy = height * (0.28 + Math.cos(animTime * 0.34) * 0.16) + ptr.y * 30;
-        const mistA = ctx.createRadialGradient(orbAx, orbAy, minDim * 0.03, orbAx, orbAy, minDim * 0.72);
-        mistA.addColorStop(0, 'rgba(148, 163, 184, 0.56)');
-        mistA.addColorStop(0.45, 'rgba(203, 213, 225, 0.38)');
-        mistA.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        ctx.fillStyle = mistA;
-        ctx.fillRect(0, 0, width, height);
+      // 1. Subtle interactive starfield (repels & brightens within 140px of cursor)
+      for (const st of STARS) {
+        let sx = ((st.x * width + ptr.x * 22 * st.depth) % width + width) % width;
+        let sy = ((st.y * height + ptr.y * 18 * st.depth - smoothScroll * 90 * st.depth) % height + height) % height;
 
-        // Moving volumetric slate-silver orb B
-        const orbBx = width * (0.76 + Math.cos(animTime * 0.36) * 0.16) - ptr.x * 42;
-        const orbBy = height * (0.68 + Math.sin(animTime * 0.48) * 0.18) - ptr.y * 28;
-        const mistB = ctx.createRadialGradient(orbBx, orbBy, minDim * 0.03, orbBx, orbBy, minDim * 0.76);
-        mistB.addColorStop(0, 'rgba(100, 116, 139, 0.42)');
-        mistB.addColorStop(0.5, 'rgba(184, 192, 204, 0.28)');
-        mistB.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        ctx.fillStyle = mistB;
-        ctx.fillRect(0, 0, width, height);
+        const dx = sx - ptr.sx;
+        const dy = sy - ptr.sy;
+        const dist = Math.hypot(dx, dy);
+        let boost = 0;
+        if (dist < 140 && dist > 0.5) {
+          const f = 1 - dist / 140;
+          sx += (dx / dist) * f * 24;
+          sy += (dy / dist) * f * 24;
+          boost = f * 0.55;
+        }
 
-        // Luminous drifting pure-white highlight orb C
-        const orbCx = width * (0.5 + Math.sin(animTime * 0.28 + 1.4) * 0.26);
-        const orbCy = height * (0.48 + Math.cos(animTime * 0.32 + 0.9) * 0.2);
-        const mistC = ctx.createRadialGradient(orbCx, orbCy, minDim * 0.02, orbCx, orbCy, minDim * 0.58);
-        mistC.addColorStop(0, 'rgba(255, 255, 255, 0.88)');
-        mistC.addColorStop(0.55, 'rgba(241, 245, 249, 0.42)');
-        mistC.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        ctx.fillStyle = mistC;
-        ctx.fillRect(0, 0, width, height);
-
-        // Sweeping sculptural curves in background
+        const twinkle = 0.58 + 0.42 * Math.sin(animTime * st.speed + st.phase);
+        const alpha = Math.min(0.95, (0.22 + st.depth * 0.38) * twinkle + boost);
+        ctx.fillStyle = `rgba(241, 245, 249, ${alpha.toFixed(3)})`;
         ctx.beginPath();
-        ctx.moveTo(0, height * 0.72);
-        ctx.bezierCurveTo(
-          width * 0.28,
-          height * (0.44 + Math.sin(animTime * 0.48) * 0.06) - ptr.y * 22,
-          width * 0.62,
-          height * (0.88 + Math.cos(animTime * 0.38) * 0.05),
-          width,
-          height * (0.54 + Math.sin(animTime * 0.35) * 0.04)
-        );
-        ctx.lineTo(width, height);
-        ctx.lineTo(0, height);
-        ctx.closePath();
-        const waveGrad = ctx.createLinearGradient(0, height * 0.42, width, height);
-        waveGrad.addColorStop(0, 'rgba(255, 255, 255, 0.74)');
-        waveGrad.addColorStop(0.55, 'rgba(209, 213, 219, 0.48)');
-        waveGrad.addColorStop(1, 'rgba(156, 163, 175, 0.36)');
-        ctx.fillStyle = waveGrad;
+        ctx.arc(sx, sy, st.r + boost * 1.4, 0, Math.PI * 2);
         ctx.fill();
-
-        // Subtle charcoal wireframe icosahedron rising softly behind Hero text
-        const heroScale = minDim * (0.28 + smoothScroll * 0.45);
-        const rotY = animTime * 0.22 + smoothScroll * 2.2 + ptr.x * 0.45;
-        const rotX = 0.35 + ptr.y * 0.38;
-        const cosY = Math.cos(rotY);
-        const sinY = Math.sin(rotY);
-        const cosX = Math.cos(rotX);
-        const sinX = Math.sin(rotX);
-
-        const heroVerts = ICO_VERTS.map(([vx, vy, vz]) => {
-          const x1 = vx * cosY - vz * sinY;
-          const z1 = vx * sinY + vz * cosY;
-          const y2 = vy * cosX - z1 * sinX;
-          const z2 = vy * sinX + z1 * cosX;
-          const d = 3.2 / (3.2 + z2);
-          return { x: cx + x1 * heroScale * d, y: cy + y2 * heroScale * d, d };
-        });
-
-        ctx.strokeStyle = 'rgba(31, 36, 46, 0.14)';
-        ctx.lineWidth = 1.15;
-        for (const [a, b] of ICO_EDGES) {
-          ctx.beginPath();
-          ctx.moveTo(heroVerts[a].x, heroVerts[a].y);
-          ctx.lineTo(heroVerts[b].x, heroVerts[b].y);
-          ctx.stroke();
-        }
-        ctx.fillStyle = 'rgba(18, 21, 28, 0.28)';
-        for (const p of heroVerts) {
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, Math.max(1.5, p.d * 2.6), 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        ctx.restore();
       }
 
-      // 3. CHAPTER 1: Deep Obsidian Orbit (Lusion Hero/About Centerpiece!)
-      if (orbitWeight > 0.01) {
+      // 2. SCENE 1: Planetary Eclipse Horizon & Liquid Silver Plasma Arc (Reference Image 1)
+      if (eclipseWeight > 0.01) {
         ctx.save();
-        ctx.globalAlpha = orbitWeight;
+        ctx.globalAlpha = eclipseWeight;
 
-        // Ambient silver core halo
-        const coreGlow = ctx.createRadialGradient(
-          cx,
-          cy,
-          minDim * 0.04,
-          cx,
-          cy,
-          minDim * 0.62
-        );
-        coreGlow.addColorStop(0, 'rgba(226, 232, 240, 0.24)');
-        coreGlow.addColorStop(0.42, 'rgba(148, 163, 184, 0.09)');
-        coreGlow.addColorStop(1, 'rgba(11, 13, 19, 0)');
-        ctx.fillStyle = coreGlow;
-        ctx.fillRect(0, 0, width, height);
+        const R = Math.max(width * 0.44, minDim * 0.68);
+        const ex = width * 0.5 + ptr.x * 30;
+        const ey = -R * 0.32 + ptr.y * 20 - smoothScroll * 160;
 
-        // Starfield depth dust
-        for (const p of PARTICLES) {
-          const z = ((p.z - animTime * 0.08) % 3.0 + 3.0) % 3.0 + 0.3;
-          const sx = cx + ((p.x + ptr.x * 0.12) / z) * minDim * 0.85;
-          const sy = cy + ((p.y + ptr.y * 0.1) / z) * minDim * 0.72;
-          const a = Math.max(0.08, Math.min(0.65, (1 - z / 3.3) * 0.75));
-          const tw = 0.75 + 0.25 * Math.sin(animTime * 2.1 + p.twinkle);
-          ctx.fillStyle = `rgba(241, 245, 249, ${(a * tw).toFixed(3)})`;
-          ctx.beginPath();
-          ctx.arc(sx, sy, (p.r / z) * 1.15, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        // Orbiting diamond crystal shards around centerpiece
-        for (const s of ORBIT_SHARDS) {
-          const ang = s.angle + animTime * s.speed + smoothScroll * 2.5;
-          const sx = cx + Math.cos(ang) * width * s.radiusX * 0.56 + ptr.x * 20;
-          const sy = cy + Math.sin(ang) * height * s.radiusY * 0.78 + ptr.y * 14;
-          const pulse = 0.7 + 0.3 * Math.sin(animTime * 1.6 + s.phase);
-          ctx.save();
-          ctx.translate(sx, sy);
-          ctx.rotate(ang * 0.8);
-          ctx.beginPath();
-          ctx.moveTo(0, -s.size);
-          ctx.lineTo(s.size * 0.72, 0);
-          ctx.lineTo(0, s.size);
-          ctx.lineTo(-s.size * 0.72, 0);
-          ctx.closePath();
-          const shardGrad = ctx.createLinearGradient(-s.size, -s.size, s.size, s.size);
-          shardGrad.addColorStop(0, `rgba(255,255,255,${(0.55 * pulse).toFixed(2)})`);
-          shardGrad.addColorStop(1, `rgba(100,116,139,${(0.16 * pulse).toFixed(2)})`);
-          ctx.fillStyle = shardGrad;
-          ctx.fill();
-          ctx.strokeStyle = `rgba(248,250,252,${(0.32 * pulse).toFixed(2)})`;
-          ctx.lineWidth = 0.8;
-          ctx.stroke();
-          ctx.restore();
-        }
-
-        // Central rotating double-layered wireframe orb + meridian rings
-        const orbR = minDim * (0.24 + (smoothScroll - 0.14) * 0.32);
-        const rotY = animTime * 0.32 + smoothScroll * 4.2 + ptr.x * 0.65;
-        const rotX = 0.48 + Math.sin(animTime * 0.4) * 0.14 + ptr.y * 0.5;
-        const cosY = Math.cos(rotY);
-        const sinY = Math.sin(rotY);
-        const cosX = Math.cos(rotX);
-        const sinX = Math.sin(rotX);
-
-        const verts = ICO_VERTS.map(([vx, vy, vz]) => {
-          const x1 = vx * cosY - vz * sinY;
-          const z1 = vx * sinY + vz * cosY;
-          const y2 = vy * cosX - z1 * sinX;
-          const z2 = vy * sinX + z1 * cosX;
-          const d = 3.0 / (3.0 + z2);
-          return { x: cx + x1 * orbR * d, y: cy + y2 * orbR * d, d };
-        });
-
-        // Two angled orbital gyroscope rings
-        ctx.strokeStyle = 'rgba(226, 232, 240, 0.22)';
-        ctx.lineWidth = 1.2;
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(rotY * 0.25);
-        ctx.scale(1, 0.34 + ptr.y * 0.08);
-        ctx.beginPath();
-        ctx.arc(0, 0, orbR * 1.38, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate(-rotY * 0.18 + 0.6);
-        ctx.scale(0.38, 1);
-        ctx.beginPath();
-        ctx.arc(0, 0, orbR * 1.26, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
-        ctx.stroke();
-        ctx.restore();
-
-        for (const [i, j] of ICO_EDGES) {
-          const a = verts[i];
-          const b = verts[j];
-          const alpha = Math.max(0.12, Math.min(0.68, ((a.d + b.d) * 0.5 - 0.62) * 1.1));
-          ctx.beginPath();
-          ctx.moveTo(a.x, a.y);
-          ctx.lineTo(b.x, b.y);
-          ctx.strokeStyle = `rgba(241, 245, 249, ${alpha.toFixed(3)})`;
-          ctx.lineWidth = alpha > 0.4 ? 1.6 : 0.9;
-          ctx.stroke();
-        }
-        for (const p of verts) {
-          const r = Math.max(1.8, (p.d - 0.62) * 5.8);
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        // Crosshair registration ticks like Lusion
-        const tickColor = 'rgba(255, 255, 255, 0.35)';
-        ctx.strokeStyle = tickColor;
-        ctx.lineWidth = 1;
-        const marks = [
-          [width * 0.22, height * 0.28],
-          [width * 0.78, height * 0.28],
-          [width * 0.22, height * 0.72],
-          [width * 0.78, height * 0.72],
-        ];
-        for (const [mx, my] of marks) {
-          ctx.beginPath();
-          ctx.moveTo(mx - 6, my);
-          ctx.lineTo(mx + 6, my);
-          ctx.moveTo(mx, my - 6);
-          ctx.lineTo(mx, my + 6);
-          ctx.stroke();
-        }
-
-        ctx.restore();
-      }
-
-      // 4. CHAPTER 2: Infinite 3D Architectural Data Tunnel (Signature Lusion Corridor!)
-      if (tunnelWeight > 0.01) {
-        ctx.save();
-        ctx.globalAlpha = tunnelWeight;
-
-        const tunnelCenterX = width * 0.5 + ptr.x * 58;
-        const tunnelCenterY = height * 0.5 + ptr.y * 40;
-        const travel = (smoothScroll * 6.5 + animTime * 0.22) % 1;
-
-        // Subtle atmospheric chromatic/silver edge vignette
-        const edgeGlow = ctx.createRadialGradient(
-          tunnelCenterX,
-          tunnelCenterY,
-          minDim * 0.14,
-          tunnelCenterX,
-          tunnelCenterY,
+        // Ambient silver-slate nebula wash filling the upper sky
+        const skyNebula = ctx.createRadialGradient(
+          width * 0.5 + ptr.x * 45,
+          height * 0.25 + ptr.y * 28,
+          minDim * 0.08,
+          width * 0.5,
+          height * 0.32,
           Math.max(width, height) * 0.72
         );
-        edgeGlow.addColorStop(0, 'rgba(11, 13, 19, 0)');
-        edgeGlow.addColorStop(0.68, 'rgba(148, 163, 184, 0.08)');
-        edgeGlow.addColorStop(1, 'rgba(226, 232, 240, 0.18)');
-        ctx.fillStyle = edgeGlow;
+        skyNebula.addColorStop(0, 'rgba(203, 213, 225, 0.20)');
+        skyNebula.addColorStop(0.5, 'rgba(100, 116, 139, 0.09)');
+        skyNebula.addColorStop(1, 'rgba(7, 9, 13, 0)');
+        ctx.fillStyle = skyNebula;
         ctx.fillRect(0, 0, width, height);
 
-        // Receding corridor structural wireframe rings
-        const ringCount = 12;
-        for (let i = 0; i < ringCount; i += 1) {
-          const z = ((i / ringCount - travel) % 1 + 1) % 1;
-          const p = 0.09 / (z * 0.92 + 0.08);
-          const rw = width * 0.56 * p;
-          const rh = height * 0.42 * p;
-          const a = Math.max(0.03, Math.min(0.32, (1 - z) * 0.34));
-          ctx.strokeStyle = `rgba(226, 232, 240, ${a.toFixed(3)})`;
-          ctx.lineWidth = Math.max(0.6, (1 - z) * 1.4);
-          ctx.strokeRect(
-            tunnelCenterX - rw,
-            tunnelCenterY - rh,
-            rw * 2,
-            rh * 2
-          );
-        }
+        // Outer volumetric silver-white atmospheric corona
+        const corona = ctx.createRadialGradient(ex, ey, R * 0.88, ex, ey, R * 1.34);
+        corona.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
+        corona.addColorStop(0.18, 'rgba(203, 213, 225, 0.34)');
+        corona.addColorStop(0.48, 'rgba(100, 116, 139, 0.14)');
+        corona.addColorStop(1, 'rgba(7, 9, 13, 0)');
+        ctx.fillStyle = corona;
+        ctx.beginPath();
+        ctx.arc(ex, ey, R * 1.34, 0, Math.PI * 2);
+        ctx.fill();
 
-        // Corner perspective vanishing lines
-        ctx.strokeStyle = 'rgba(226, 232, 240, 0.14)';
-        ctx.lineWidth = 1;
-        const corners = [
-          [0, 0],
-          [width, 0],
-          [width, height],
-          [0, height],
+        // 5 layered animated liquid plasma / nebula wisps hugging the eclipse rim
+        const arcLayers = [
+          { freq: 9, amp: 14, speed: 0.9, w: 4.5, alpha: 0.22, offset: 0.0 },
+          { freq: 13, amp: 10, speed: -1.15, w: 3.2, alpha: 0.28, offset: 1.4 },
+          { freq: 19, amp: 7, speed: 1.45, w: 2.2, alpha: 0.34, offset: 2.9 },
+          { freq: 7, amp: 18, speed: 0.65, w: 5.0, alpha: 0.16, offset: 4.1 },
+          { freq: 25, amp: 5, speed: -1.8, w: 1.5, alpha: 0.42, offset: 5.2 },
         ];
-        for (const [kx, ky] of corners) {
+        const startAng = Math.PI * 0.12;
+        const endAng = Math.PI * 0.88;
+        const arcSteps = 96;
+
+        for (const layer of arcLayers) {
           ctx.beginPath();
-          ctx.moveTo(kx, ky);
-          ctx.lineTo(tunnelCenterX, tunnelCenterY);
+          for (let i = 0; i <= arcSteps; i += 1) {
+            const u = i / arcSteps;
+            const theta = lerp(startAng, endAng, u);
+            const fade = Math.sin(u * Math.PI);
+            const wave =
+              Math.sin(theta * layer.freq + animTime * layer.speed + layer.offset) * layer.amp +
+              Math.cos(theta * (layer.freq * 0.6) - animTime * layer.speed * 0.7) * (layer.amp * 0.45);
+            const baseR = R + wave * fade;
+            let px = ex + Math.cos(theta) * baseR;
+            let py = ey + Math.sin(theta) * baseR;
+            const dist = Math.hypot(px - ptr.sx, py - ptr.sy);
+            if (dist < 180) {
+              const boost = (1 - dist / 180) * 16;
+              px += Math.cos(theta) * boost;
+              py += Math.sin(theta) * boost;
+            }
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          const rimGrad = ctx.createLinearGradient(ex - R * 0.9, ey + R * 0.4, ex + R * 0.9, ey + R * 0.4);
+          rimGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+          rimGrad.addColorStop(0.28, `rgba(203, 213, 225, ${(layer.alpha * 0.85).toFixed(3)})`);
+          rimGrad.addColorStop(0.5, `rgba(255, 255, 255, ${Math.min(0.85, layer.alpha * 1.4).toFixed(3)})`);
+          rimGrad.addColorStop(0.72, `rgba(203, 213, 225, ${(layer.alpha * 0.85).toFixed(3)})`);
+          rimGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.strokeStyle = rimGrad;
+          ctx.lineWidth = layer.w;
           ctx.stroke();
         }
 
-        // Glowing floating data blocks along tunnel walls rushing past camera
-        for (const blk of TUNNEL_BLOCKS) {
-          const z = ((blk.zOffset - travel) % 1 + 1) % 1;
-          const depth = 0.14 / (z * 0.88 + 0.12);
-          const sx = tunnelCenterX + blk.x * width * 0.34 * depth;
-          const sy = tunnelCenterY + blk.y * height * 0.32 * depth;
-          const sw = blk.w * width * 0.22 * depth;
-          const sh = blk.h * height * 0.24 * depth;
+        // Inner dark obsidian planet body occluding the center
+        const planet = ctx.createRadialGradient(ex, ey, R * 0.2, ex, ey, R);
+        planet.addColorStop(0, '#07090D');
+        planet.addColorStop(0.86, '#0C1018');
+        planet.addColorStop(0.985, '#171D2A');
+        planet.addColorStop(1, 'rgba(255, 255, 255, 0.78)');
+        ctx.fillStyle = planet;
+        ctx.beginPath();
+        ctx.arc(ex, ey, R, 0, Math.PI * 2);
+        ctx.fill();
 
-          if (sx + sw < -80 || sx - sw > width + 80 || sy + sh < -80 || sy - sh > height + 80) {
-            continue;
-          }
-
-          const alpha = Math.max(0.05, Math.min(blk.bright ? 0.88 : 0.42, (1 - z) * 0.92));
-          ctx.fillStyle = `${blk.color}${alpha.toFixed(3)})`;
-          ctx.fillRect(sx - sw * 0.5, sy - sh * 0.5, sw, sh);
-
-          if (blk.bright && z < 0.52) {
-            ctx.fillStyle = `${blk.color}${(alpha * 0.22).toFixed(3)})`;
-            ctx.fillRect(sx - sw * 0.65, sy - sh * 0.8, sw * 1.3, sh * 1.6);
-          }
-        }
-
-        // Soft glowing center beacon representing deterministic core
-        const beacon = ctx.createRadialGradient(
-          tunnelCenterX,
-          tunnelCenterY,
-          2,
-          tunnelCenterX,
-          tunnelCenterY,
-          minDim * 0.22
-        );
-        beacon.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
-        beacon.addColorStop(0.5, 'rgba(203, 213, 225, 0.06)');
-        beacon.addColorStop(1, 'rgba(11, 13, 19, 0)');
-        ctx.fillStyle = beacon;
+        // Bright bottom-tangent silver horizon bloom right behind CTA & focal glass card
+        const bloom = ctx.createRadialGradient(ex, ey + R, 6, ex, ey + R + 32, minDim * 0.56);
+        bloom.addColorStop(0, 'rgba(255, 255, 255, 0.52)');
+        bloom.addColorStop(0.32, 'rgba(226, 232, 240, 0.22)');
+        bloom.addColorStop(1, 'rgba(11, 14, 20, 0)');
+        ctx.fillStyle = bloom;
         ctx.fillRect(0, 0, width, height);
+
+        // Lower rising planetary horizon dome framing bottom bento cards
+        const lx = width * 0.5 - ptr.x * 22;
+        const ly = height + R * 0.78 - ptr.y * 14;
+        const lowerGlow = ctx.createRadialGradient(lx, ly, R * 0.86, lx, ly, R * 1.24);
+        lowerGlow.addColorStop(0, 'rgba(226, 232, 240, 0.34)');
+        lowerGlow.addColorStop(0.28, 'rgba(148, 163, 184, 0.16)');
+        lowerGlow.addColorStop(1, 'rgba(7, 9, 13, 0)');
+        ctx.fillStyle = lowerGlow;
+        ctx.beginPath();
+        ctx.arc(lx, ly, R * 1.24, 0, Math.PI * 2);
+        ctx.fill();
+
+        const lowerBody = ctx.createRadialGradient(lx, ly, R * 0.5, lx, ly, R * 0.94);
+        lowerBody.addColorStop(0, '#07090D');
+        lowerBody.addColorStop(0.95, '#111622');
+        lowerBody.addColorStop(1, 'rgba(241, 245, 249, 0.32)');
+        ctx.fillStyle = lowerBody;
+        ctx.beginPath();
+        ctx.arc(lx, ly, R * 0.94, 0, Math.PI * 2);
+        ctx.fill();
 
         ctx.restore();
       }
 
-      // 5. CHAPTER 3 & 4: Moving Gray-White Horizon Aurora & Rotating Prism Ring
+      // 3. SCENE 2: 3D Volumetric Metallic Concentric Gimbal Rings + Core Sphere (Reference Image 2)
+      if (gimbalWeight > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = gimbalWeight;
+
+        const gx = width * 0.5 + ptr.x * 42;
+        const gy = height * 0.52 + ptr.y * 28;
+        const fov = minDim * 1.95;
+
+        // Soft silver-slate radial backlight behind concentric sculpture
+        const backLight = ctx.createRadialGradient(gx, gy, minDim * 0.04, gx, gy, minDim * 0.62);
+        backLight.addColorStop(0, 'rgba(226, 232, 240, 0.24)');
+        backLight.addColorStop(0.45, 'rgba(100, 116, 139, 0.11)');
+        backLight.addColorStop(1, 'rgba(7, 9, 13, 0)');
+        ctx.fillStyle = backLight;
+        ctx.fillRect(0, 0, width, height);
+
+        // Mouse-steered directional chrome light vector L (normalized)
+        const lxRaw = 0.38 + ptr.x * 0.45;
+        const lyRaw = -0.52 + ptr.y * 0.4;
+        const lzRaw = -0.76;
+        const lLen = Math.hypot(lxRaw, lyRaw, lzRaw) || 1;
+        const Lx = lxRaw / lLen;
+        const Ly = lyRaw / lLen;
+        const Lz = lzRaw / lLen;
+
+        // Half-vector H = normalize(L + V) with V = (0, 0, -1)
+        const hxRaw = Lx;
+        const hyRaw = Ly;
+        const hzRaw = Lz - 1;
+        const hLen = Math.hypot(hxRaw, hyRaw, hzRaw) || 1;
+        const Hx = hxRaw / hLen;
+        const Hy = hyRaw / hLen;
+        const Hz = hzRaw / hLen;
+
+        const backQuads = [];
+        const frontQuads = [];
+
+        for (let k = 0; k < GIMBAL_RINGS.length; k += 1) {
+          const ring = GIMBAL_RINGS[k];
+          const r = ring.rFrac * minDim;
+          const halfW = ring.halfWFrac * minDim;
+
+          const rx = ring.baseX + animTime * ring.sx + smoothScroll * 3.2 + ptr.y * 0.65;
+          const ry = ring.baseY + animTime * ring.sy + smoothScroll * 2.4 + ptr.x * 0.75;
+          const rz = ring.baseZ + animTime * ring.sz;
+
+          const cosX = Math.cos(rx);
+          const sinX = Math.sin(rx);
+          const cosY = Math.cos(ry);
+          const sinY = Math.sin(ry);
+          const cosZ = Math.cos(rz);
+          const sinZ = Math.sin(rz);
+
+          for (let i = 0; i < GIMBAL_SEGMENTS; i += 1) {
+            const c0 = CIRCLE_COS[i];
+            const s0 = CIRCLE_SIN[i];
+            const c1 = CIRCLE_COS[i + 1];
+            const s1 = CIRCLE_SIN[i + 1];
+
+            // 4 corners of ribbon quad (outer metallic cylinder strip)
+            const w0 = rotateEuler(c0 * r, -halfW, s0 * r, cosX, sinX, cosY, sinY, cosZ, sinZ);
+            const w1 = rotateEuler(c1 * r, -halfW, s1 * r, cosX, sinX, cosY, sinY, cosZ, sinZ);
+            const w2 = rotateEuler(c1 * r, halfW, s1 * r, cosX, sinX, cosY, sinY, cosZ, sinZ);
+            const w3 = rotateEuler(c0 * r, halfW, s0 * r, cosX, sinX, cosY, sinY, cosZ, sinZ);
+
+            // Outward normal at segment midpoint
+            const cm = (c0 + c1) * 0.5;
+            const sm = (s0 + s1) * 0.5;
+            let [nx, ny, nz] = rotateEuler(cm, 0, sm, cosX, sinX, cosY, sinY, cosZ, sinZ);
+            // Double-sided shading so inner faces of titanium ribbons catch light cleanly too
+            if (nz > 0) {
+              nx = -nx;
+              ny = -ny;
+              nz = -nz;
+            }
+
+            const diffuse = Math.max(0, nx * Lx + ny * Ly + nz * Lz);
+            const ndoth = Math.max(0, nx * Hx + ny * Hy + nz * Hz);
+            const spec = Math.pow(ndoth, 18);
+
+            // Brushed titanium / chrome shading (obsidian-gunmetal -> silver -> specular white)
+            const shadeR = Math.round(Math.min(252, 18 + diffuse * 138 + spec * 112));
+            const shadeG = Math.round(Math.min(254, 22 + diffuse * 148 + spec * 112));
+            const shadeB = Math.round(Math.min(255, 30 + diffuse * 162 + spec * 112));
+            const edgeAlpha = 0.22 + spec * 0.55;
+
+            const proj = (v) => {
+              const s = fov / (fov + v[2]);
+              return { x: gx + v[0] * s, y: gy + v[1] * s };
+            };
+
+            const avgZ = (w0[2] + w1[2] + w2[2] + w3[2]) * 0.25;
+            const quad = {
+              avgZ,
+              p0: proj(w0),
+              p1: proj(w1),
+              p2: proj(w2),
+              p3: proj(w3),
+              fill: `rgb(${shadeR},${shadeG},${shadeB})`,
+              stroke: `rgba(248,250,252,${edgeAlpha.toFixed(2)})`,
+            };
+
+            if (avgZ > 0) backQuads.push(quad);
+            else frontQuads.push(quad);
+          }
+        }
+
+        // True Painter's depth occlusion:
+        // 1) Draw back half of rings (behind core sphere)
+        backQuads.sort((a, b) => b.avgZ - a.avgZ);
+        for (let i = 0; i < backQuads.length; i += 1) {
+          drawQuad(backQuads[i]);
+        }
+
+        // 2) Draw Central 3D Pearl-Silver Metallic Core Sphere
+        const pulse = 1 + Math.sin(animTime * 2.1) * 0.03;
+        const coreR = minDim * 0.095 * pulse;
+
+        const coreAura = ctx.createRadialGradient(gx, gy, coreR * 0.3, gx, gy, coreR * 2.6);
+        coreAura.addColorStop(0, 'rgba(255, 255, 255, 0.58)');
+        coreAura.addColorStop(0.4, 'rgba(203, 213, 225, 0.22)');
+        coreAura.addColorStop(1, 'rgba(7, 9, 13, 0)');
+        ctx.fillStyle = coreAura;
+        ctx.beginPath();
+        ctx.arc(gx, gy, coreR * 2.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        const hotspotX = gx + ptr.x * coreR * 0.32 - coreR * 0.22;
+        const hotspotY = gy + ptr.y * coreR * 0.32 - coreR * 0.26;
+        const sphere = ctx.createRadialGradient(hotspotX, hotspotY, coreR * 0.05, gx, gy, coreR);
+        sphere.addColorStop(0, '#FFFFFF');
+        sphere.addColorStop(0.32, '#CBD5E1');
+        sphere.addColorStop(0.72, '#334155');
+        sphere.addColorStop(1, '#0B0E14');
+        ctx.fillStyle = sphere;
+        ctx.beginPath();
+        ctx.arc(gx, gy, coreR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 3) Draw front half of rings (crossing smoothly in front of core sphere)
+        frontQuads.sort((a, b) => b.avgZ - a.avgZ);
+        for (let i = 0; i < frontQuads.length; i += 1) {
+          drawQuad(frontQuads[i]);
+        }
+
+        ctx.restore();
+      }
+
+      // 4. SCENE 3: Luminous Silver Horizon Dome & Tilted 3D Gyroscope Rings (Metrics / Login)
       if (horizonWeight > 0.01) {
         ctx.save();
         ctx.globalAlpha = horizonWeight;
 
-        // Animated sweeping liquid gray-white base
-        const hAng = animTime * 0.22 + ptr.x * 0.2;
-        const hBase = ctx.createLinearGradient(
-          width * (0.5 - Math.cos(hAng) * 0.55),
-          height * (0.5 - Math.sin(hAng) * 0.55),
-          width * (0.5 + Math.cos(hAng) * 0.55),
-          height * (0.5 + Math.sin(hAng) * 0.55)
+        const hr = Math.max(width * 0.52, minDim * 0.76);
+        const hx = width * 0.58 + ptr.x * 26;
+        const hy = height + hr * 0.62 - ptr.y * 16;
+
+        const horizonGlow = ctx.createRadialGradient(hx, hy, hr * 0.82, hx, hy, hr * 1.24);
+        horizonGlow.addColorStop(0, 'rgba(226, 232, 240, 0.26)');
+        horizonGlow.addColorStop(0.35, 'rgba(148, 163, 184, 0.10)');
+        horizonGlow.addColorStop(1, 'rgba(7, 9, 13, 0)');
+        ctx.fillStyle = horizonGlow;
+        ctx.beginPath();
+        ctx.arc(hx, hy, hr * 1.24, 0, Math.PI * 2);
+        ctx.fill();
+
+        const rightAura = ctx.createRadialGradient(
+          width * 0.84 - ptr.x * 32,
+          height * 0.28 + ptr.y * 22,
+          minDim * 0.04,
+          width * 0.84,
+          height * 0.28,
+          minDim * 0.58
         );
-        hBase.addColorStop(0, '#FFFFFF');
-        hBase.addColorStop(0.42, '#E5E8ED');
-        hBase.addColorStop(0.75, '#D1D5DB');
-        hBase.addColorStop(1, '#F5F7FA');
-        ctx.fillStyle = hBase;
+        rightAura.addColorStop(0, 'rgba(203, 213, 225, 0.16)');
+        rightAura.addColorStop(1, 'rgba(7, 9, 13, 0)');
+        ctx.fillStyle = rightAura;
         ctx.fillRect(0, 0, width, height);
 
-        const hOrb1x = width * (0.76 + Math.sin(animTime * 0.38) * 0.16) - ptr.x * 34;
-        const hOrb1y = height * (0.24 + Math.cos(animTime * 0.31) * 0.14) + ptr.y * 22;
-        const hGrad = ctx.createRadialGradient(hOrb1x, hOrb1y, minDim * 0.04, hOrb1x, hOrb1y, minDim * 0.85);
-        hGrad.addColorStop(0, 'rgba(148, 163, 184, 0.55)');
-        hGrad.addColorStop(0.5, 'rgba(209, 213, 219, 0.30)');
-        hGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        ctx.fillStyle = hGrad;
-        ctx.fillRect(0, 0, width, height);
-
-        const hOrb2x = width * (0.22 + Math.cos(animTime * 0.34) * 0.16) + ptr.x * 28;
-        const hOrb2y = height * (0.72 + Math.sin(animTime * 0.41) * 0.15) - ptr.y * 20;
-        const hGrad2 = ctx.createRadialGradient(hOrb2x, hOrb2y, minDim * 0.04, hOrb2x, hOrb2y, minDim * 0.78);
-        hGrad2.addColorStop(0, 'rgba(100, 116, 139, 0.38)');
-        hGrad2.addColorStop(0.55, 'rgba(229, 231, 235, 0.25)');
-        hGrad2.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        ctx.fillStyle = hGrad2;
-        ctx.fillRect(0, 0, width, height);
-
-        // Minimalist rotating silver meridian ring
-        const r = minDim * 0.34;
-        const rx = width * 0.26 + ptr.x * 16;
-        const ry = height * 0.52 + ptr.y * 12;
-        ctx.strokeStyle = 'rgba(31, 36, 46, 0.11)';
-        ctx.lineWidth = 1.25;
-        for (let i = 0; i < 3; i += 1) {
-          const ph = animTime * 0.35 + (i * Math.PI) / 3;
-          ctx.beginPath();
-          ctx.ellipse(
-            rx,
-            ry,
-            Math.max(12, Math.abs(Math.cos(ph)) * r),
-            r,
-            0.25 * (i - 1),
-            0,
-            Math.PI * 2
-          );
-          ctx.stroke();
-        }
+        const gCx = width * 0.24 + ptr.x * 24;
+        const gCy = height * 0.5 + ptr.y * 18;
+        const gr = minDim * 0.28;
+        drawGyroRing(
+          gCx,
+          gCy,
+          gr,
+          0.95 + ptr.y * 0.35,
+          animTime * 0.26 + ptr.x * 0.45,
+          0.22,
+          'rgba(226, 232, 240, 0.18)',
+          1.25
+        );
+        drawGyroRing(
+          gCx,
+          gCy,
+          gr * 0.82,
+          1.22 - ptr.y * 0.32,
+          -animTime * 0.22 - ptr.x * 0.38,
+          -0.64,
+          'rgba(148, 163, 184, 0.16)',
+          1.0
+        );
+        drawGyroRing(
+          gCx,
+          gCy,
+          gr * 0.62,
+          0.62 + animTime * 0.18,
+          animTime * 0.32 + ptr.x * 0.3,
+          0.45,
+          'rgba(255, 255, 255, 0.14)',
+          0.9
+        );
 
         ctx.restore();
       }
@@ -641,7 +597,7 @@ export default function Landing3DStage({
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
       window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerleave', onPointerLeave);
+      window.removeEventListener('pointerleave', onLeaveSafe(onPointerLeave));
     };
   }, [scrollProgressRef, reducedMotion]);
 
@@ -652,4 +608,8 @@ export default function Landing3DStage({
       className="fixed inset-0 w-full h-full pointer-events-none z-0"
     />
   );
+}
+
+function onLeaveSafe(fn) {
+  return fn;
 }

@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { agentApi } from '../services/api';
+import AmbientMotionBg from './AmbientMotionBg';
 import BabariLogo from './BabariLogo';
 import { NavPillIndicator, TactileButton, useToast } from './MotionPrimitives';
 import UpdateDataModal from './UpdateDataModal';
@@ -214,8 +215,9 @@ export default function AppShell({
   );
 
   return (
-    <div className="min-h-screen babari-ambient-bg p-3 sm:p-4 lg:p-5 flex items-start justify-center">
-      <div className="w-full max-w-[1480px] flex flex-col lg:flex-row items-stretch lg:items-start gap-4">
+    <div className="relative min-h-screen babari-ambient-bg p-2 sm:p-3 flex items-stretch">
+      <AmbientMotionBg />
+      <div className="relative z-10 w-full flex flex-col lg:flex-row items-stretch lg:items-start gap-3">
         {/* Mobile-only compact bar */}
         <header className="lg:hidden babari-sidebar-dark rounded-[20px] px-4 py-3 flex items-center justify-between gap-3">
           <Link to="/" className="rounded-[8px]">
@@ -249,7 +251,7 @@ export default function AppShell({
         {/* Single Dark Obsidian Floating Left Sidebar (Desktop lg+) */}
         <aside
           aria-label="Navigasi samping babari"
-          className="hidden lg:flex lg:flex-col lg:sticky lg:top-5 w-[246px] min-h-[calc(100vh-2.5rem)] babari-sidebar-dark rounded-[24px] p-4 shrink-0"
+          className="hidden lg:flex lg:flex-col lg:sticky lg:top-3 w-[246px] min-h-[calc(100vh-1.5rem)] babari-sidebar-dark rounded-[22px] p-4 shrink-0"
         >
           {renderSidebarContent('desktop-sidebar')}
         </aside>
@@ -281,8 +283,9 @@ export default function AppShell({
           )}
         </AnimatePresence>
 
-        {/* Main Content Area with Sweeping Silver-Gray Wave Background */}
+        {/* Main Content Area with Live 3D Wireframes, Moving Gradients & Waves */}
         <div className="relative flex-1 min-w-0 babari-shell rounded-[26px] overflow-hidden">
+          <AmbientMotionBg contained />
           {/* Decorative sweeping monochrome waves (top-right, matching reference image) */}
           <svg
             viewBox="0 0 900 320"

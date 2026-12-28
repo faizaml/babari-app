@@ -9,6 +9,7 @@ import {
   Sparkles,
   XCircle,
 } from 'lucide-react';
+import AmbientMotionBg from '../components/AmbientMotionBg';
 import BabariLogo from '../components/BabariLogo';
 import { TactileButton, useToast } from '../components/MotionPrimitives';
 import { useAutoPolling } from '../hooks/useAutoPolling';
@@ -112,8 +113,9 @@ export default function MobilePage() {
   };
 
   return (
-    <div className="min-h-screen babari-ambient-bg flex flex-col items-center justify-center p-4 gap-4">
-      <div className="w-full max-w-[390px] flex items-center justify-between">
+    <div className="relative min-h-screen babari-ambient-bg flex flex-col items-center justify-center p-4 gap-4">
+      <AmbientMotionBg />
+      <div className="relative z-10 w-full max-w-[390px] flex items-center justify-between">
         <Link
           to="/approvals"
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-midnight-navy hover:text-royal-blue"
@@ -128,7 +130,7 @@ export default function MobilePage() {
       <motion.main
         animate={rejectShake ? { x: [0, -8, 8, -5, 5, 0] } : { x: 0 }}
         transition={{ duration: 0.4 }}
-        className="w-full max-w-[390px] rounded-[36px] bg-midnight-navy p-3 shadow-2xl border-4 border-slate-ink"
+        className="relative z-10 w-full max-w-[390px] rounded-[36px] bg-midnight-navy p-3 shadow-2xl border-4 border-slate-ink"
       >
         <div className="rounded-[26px] bg-crisp-white p-5 flex flex-col gap-4 min-h-[680px] justify-between">
           <div className="flex flex-col gap-4">

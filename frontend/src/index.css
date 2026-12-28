@@ -54,13 +54,23 @@
 }
 
 .babari-shell {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.96) 0%, rgba(246, 247, 249, 0.94) 55%, rgba(238, 240, 244, 0.95) 100%);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-  border: 1px solid rgba(255, 255, 255, 0.95);
+  background: linear-gradient(
+    130deg,
+    rgba(255, 255, 255, 0.90) 0%,
+    rgba(238, 241, 246, 0.86) 32%,
+    rgba(225, 230, 238, 0.84) 64%,
+    rgba(250, 251, 253, 0.90) 100%
+  );
+  background-size: 240% 240%;
+  backdrop-filter: blur(20px) saturate(135%);
+  -webkit-backdrop-filter: blur(20px) saturate(135%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
   box-shadow:
     0 24px 54px -18px rgba(15, 20, 28, 0.14),
     inset 0 1px 0 rgba(255, 255, 255, 1);
+  @media (prefers-reduced-motion: no-preference) {
+    animation: babariMeshSweep 14s ease-in-out infinite;
+  }
 }
 
 .babari-sidebar-dark {
@@ -72,16 +82,32 @@
 }
 
 .babari-bento {
-  background: linear-gradient(165deg, rgba(255, 255, 255, 0.98) 0%, rgba(248, 249, 251, 0.92) 100%);
-  border: 1px solid rgba(226, 230, 236, 0.95);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(246, 248, 251, 0.86) 45%,
+    rgba(237, 240, 245, 0.84) 75%,
+    rgba(255, 255, 255, 0.92) 100%
+  );
+  background-size: 240% 240%;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(226, 230, 236, 0.92);
   box-shadow: 0 8px 24px -10px rgba(15, 20, 28, 0.07);
+  @media (prefers-reduced-motion: no-preference) {
+    animation: babariMeshSweep 11s ease-in-out infinite;
+  }
 }
 
 .babari-hero-card {
-  background: linear-gradient(135deg, #11141B 0%, #1E2430 58%, #3A4250 100%);
+  background: linear-gradient(135deg, #0E1117 0%, #1C222D 45%, #374050 75%, #161B24 100%);
+  background-size: 220% 220%;
   position: relative;
   overflow: hidden;
   box-shadow: 0 18px 36px -14px rgba(17, 20, 27, 0.42);
+  @media (prefers-reduced-motion: no-preference) {
+    animation: babariMeshSweep 12s ease-in-out infinite;
+  }
 }
 
 .babari-hero-card::after {
@@ -251,4 +277,40 @@ dialog::backdrop {
 .babari-motion-paused,
 .babari-motion-paused * {
   animation-play-state: paused !important;
+}
+
+/* Full-viewport ambient background liquid gradient drift */
+@keyframes babariBgOrb1 {
+  0%, 100% { transform: translate3d(0%, 0%, 0) scale(1); }
+  33% { transform: translate3d(14%, 10%, 0) scale(1.12); }
+  66% { transform: translate3d(5%, 18%, 0) scale(0.96); }
+}
+
+@keyframes babariBgOrb2 {
+  0%, 100% { transform: translate3d(0%, 0%, 0) scale(1.04); }
+  40% { transform: translate3d(-15%, 12%, 0) scale(0.94); }
+  75% { transform: translate3d(-6%, -10%, 0) scale(1.12); }
+}
+
+@keyframes babariBgOrb3 {
+  0%, 100% { transform: translate3d(0%, 0%, 0) scale(1); }
+  50% { transform: translate3d(12%, -14%, 0) scale(1.14); }
+}
+
+.babari-bg-orb-1 {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: babariBgOrb1 19s ease-in-out infinite;
+  }
+}
+
+.babari-bg-orb-2 {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: babariBgOrb2 23s ease-in-out infinite;
+  }
+}
+
+.babari-bg-orb-3 {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: babariBgOrb3 26s ease-in-out infinite;
+  }
 }

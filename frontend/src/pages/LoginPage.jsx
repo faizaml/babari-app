@@ -2,6 +2,7 @@ import React, { useId, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, Eye, EyeOff, Loader2, Sparkles, TrendingUp } from 'lucide-react';
+import AmbientMotionBg from '../components/AmbientMotionBg';
 import BabariLogo from '../components/BabariLogo';
 import ForgotPasswordModal from '../components/ForgotPasswordModal';
 import Login3DCanvas from '../components/Login3DCanvas';
@@ -96,8 +97,9 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen babari-ambient-bg flex items-center justify-center p-4 sm:p-8">
-      <main className="w-full max-w-[1120px] babari-shell rounded-[28px] p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch lg:h-[742px]">
+    <div className="relative min-h-screen babari-ambient-bg flex items-center justify-center p-4 sm:p-8">
+      <AmbientMotionBg />
+      <main className="relative z-10 w-full max-w-[1120px] babari-shell rounded-[28px] p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch lg:h-[742px]">
         {/* Left Obsidian Hero Panel — fixed consistent height across modes */}
         <section className="lg:col-span-5 babari-hero-card rounded-[22px] p-7 sm:p-9 flex flex-col justify-between min-h-[480px] lg:h-full text-white relative overflow-hidden">
           <Login3DCanvas />

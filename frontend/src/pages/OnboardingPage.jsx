@@ -1,6 +1,7 @@
 import React, { useId, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, ShieldAlert } from 'lucide-react';
+import AmbientMotionBg from '../components/AmbientMotionBg';
 import BabariLogo from '../components/BabariLogo';
 import IngestionWorkbench from '../components/IngestionWorkbench';
 import { BentoCard, TactileButton, useToast } from '../components/MotionPrimitives';
@@ -62,8 +63,9 @@ export default function OnboardingPage() {
   };
 
   return (
-    <div className="min-h-screen babari-ambient-bg p-4 sm:p-6 lg:p-8 flex items-center justify-center">
-      <div className="w-full max-w-5xl babari-shell rounded-[28px] p-5 sm:p-7 flex flex-col gap-6">
+    <div className="relative min-h-screen babari-ambient-bg p-4 sm:p-6 lg:p-8 flex items-center justify-center">
+      <AmbientMotionBg />
+      <div className="relative z-10 w-full max-w-5xl babari-shell rounded-[28px] p-5 sm:p-7 flex flex-col gap-6">
         {/* Header + 3-Step Pill Tracker */}
         <header className="flex flex-wrap items-center justify-between gap-4">
           <BabariLogo showTagline={false} />

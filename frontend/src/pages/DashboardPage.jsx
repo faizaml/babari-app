@@ -431,11 +431,19 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        {/* Row 1: 4 Easy-to-Understand KPI Cards */}
+        {/* Row 1: 4 Easy-to-Understand KPI Cards with Mini Sparklines & Moving Gradient Sheen */}
         <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {/* Card 1: Omzet Kasir Hari Ini (connected to real POS orders!) */}
-          <BentoCard className="p-5 flex flex-col justify-between gap-3 min-h-[168px]">
-            <div className="flex items-center justify-between gap-2">
+          <BentoCard className="p-5 flex flex-col justify-between gap-3 min-h-[168px] relative overflow-hidden">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-12 -right-12 w-32 h-32 rounded-full blur-2xl opacity-55 babari-mesh-blob-a"
+              style={{
+                background:
+                  'radial-gradient(circle, rgba(156,163,175,0.42) 0%, rgba(229,231,235,0.18) 55%, transparent 75%)',
+              }}
+            />
+            <div className="relative z-10 flex items-center justify-between gap-2">
               <span className="w-9 h-9 rounded-[11px] bg-[#ECEFF3] text-[#1F242E] flex items-center justify-center shrink-0">
                 <Wallet className="w-[18px] h-[18px]" aria-hidden="true" />
               </span>
@@ -444,7 +452,7 @@ export default function DashboardPage() {
               </span>
             </div>
 
-            <div>
+            <div className="relative z-10">
               <h2 className="text-xs font-medium text-light-on-surface-variant flex items-center gap-1">
                 <span>Omzet Kasir Hari Ini</span>
                 <HelpTooltip text="Total uang masuk yang sudah berstatus LUNAS dari tab Kasir & Menu hari ini." />
@@ -457,18 +465,46 @@ export default function DashboardPage() {
               </p>
             </div>
 
-            <Link
-              to="/storefront"
-              className="text-[11px] font-semibold text-[#374151] hover:text-[#12151C] inline-flex items-center gap-1"
-            >
-              <span>Total semua: {formatIDR(summary?.total_revenue_idr ?? 0)}</span>
-              <ArrowRight className="w-3 h-3" aria-hidden="true" />
-            </Link>
+            <div className="relative z-10 flex items-end justify-between gap-2">
+              <Link
+                to="/storefront"
+                className="text-[11px] font-semibold text-[#374151] hover:text-[#12151C] inline-flex items-center gap-1 truncate"
+              >
+                <span className="truncate">Total: {formatIDR(summary?.total_revenue_idr ?? 0)}</span>
+                <ArrowRight className="w-3 h-3 shrink-0" aria-hidden="true" />
+              </Link>
+              <svg viewBox="0 0 80 26" className="w-16 h-6 shrink-0 overflow-visible" fill="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="dashSpark1" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#6B7280" stopOpacity="0.28" />
+                    <stop offset="100%" stopColor="#E5E7EB" stopOpacity="0" />
+                  </linearGradient>
+                </defs>
+                <path d="M2 22 C 16 20, 26 12, 40 15 C 54 18, 64 7, 78 4 L 78 26 L 2 26 Z" fill="url(#dashSpark1)" />
+                <motion.path
+                  d="M2 22 C 16 20, 26 12, 40 15 C 54 18, 64 7, 78 4"
+                  stroke="#1F242E"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  initial={{ pathLength: 0 }}
+                  animate={{ pathLength: 1 }}
+                  transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+                />
+              </svg>
+            </div>
           </BentoCard>
 
           {/* Card 2: Potensi Tambahan Untung */}
-          <BentoCard className="p-5 flex flex-col justify-between gap-3 min-h-[168px]">
-            <div className="flex items-center justify-between gap-2">
+          <BentoCard className="p-5 flex flex-col justify-between gap-3 min-h-[168px] relative overflow-hidden">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-12 -right-12 w-32 h-32 rounded-full blur-2xl opacity-55 babari-mesh-blob-b"
+              style={{
+                background:
+                  'radial-gradient(circle, rgba(148,163,184,0.38) 0%, rgba(229,231,235,0.18) 55%, transparent 75%)',
+              }}
+            />
+            <div className="relative z-10 flex items-center justify-between gap-2">
               <span className="w-9 h-9 rounded-[11px] bg-[#ECEFF3] text-[#1F242E] flex items-center justify-center shrink-0">
                 <TrendingUp className="w-[18px] h-[18px]" aria-hidden="true" />
               </span>
@@ -477,7 +513,7 @@ export default function DashboardPage() {
               </span>
             </div>
 
-            <div>
+            <div className="relative z-10">
               <h2 className="text-xs font-medium text-light-on-surface-variant flex items-center gap-1">
                 <span>Potensi Tambahan Untung</span>
                 <HelpTooltip text="Perkiraan uang ekstra jika produk yang untungnya tipis dinaikkan harganya & stok jarang laku dijual paket." />
@@ -491,11 +527,28 @@ export default function DashboardPage() {
               </p>
             </div>
 
-            <div className="flex items-center justify-between text-[11px] text-light-outline">
-              <span>Rata-rata untung:</span>
-              <span className="font-bold text-[#12151C] tabular-nums">
-                {avgMargin.toFixed(1)}% (target ≥ {minMargin}%)
+            <div className="relative z-10 flex items-end justify-between gap-2 text-[11px] text-light-outline">
+              <span className="truncate">
+                Avg <strong className="text-[#12151C] tabular-nums">{avgMargin.toFixed(1)}%</strong>
               </span>
+              <svg viewBox="0 0 80 26" className="w-16 h-6 shrink-0 overflow-visible" fill="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="dashSpark2" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#10B981" stopOpacity="0.28" />
+                    <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
+                  </linearGradient>
+                </defs>
+                <path d="M2 23 C 14 21, 24 18, 38 14 C 52 10, 62 11, 78 3 L 78 26 L 2 26 Z" fill="url(#dashSpark2)" />
+                <motion.path
+                  d="M2 23 C 14 21, 24 18, 38 14 C 52 10, 62 11, 78 3"
+                  stroke="#059669"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  initial={{ pathLength: 0 }}
+                  animate={{ pathLength: 1 }}
+                  transition={{ duration: 1.0, ease: [0.22, 1, 0.36, 1] }}
+                />
+              </svg>
             </div>
           </BentoCard>
 
