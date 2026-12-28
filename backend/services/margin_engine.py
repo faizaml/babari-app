@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from models import AuditLog, PendingApproval, SKU, User
+from models import AuditLog, Order, PendingApproval, SKU, User
 from schemas import (
     DashboardSummaryResponse,
     MarginTrendPoint,
@@ -68,10 +70,10 @@ def evaluate_sku(
 
     if is_low_margin:
         status = "BAHAYA"
-        status_label = f"Bahaya <{min_margin_pct:g}%"
+        status_label = f"Untung Tipis <{min_margin_pct:g}%"
     elif is_deadstock:
         status = "DEAD_STOCK"
-        status_label = "Dead-Stock"
+        status_label = "Jarang Laku"
     else:
         status = "AMAN"
         status_label = "Aman"
@@ -220,6 +222,33 @@ def build_dashboard_summary(
         or 0
     )
 
+    # Real POS order metrics connected to Dashboard
+    now_utc = datetime.now(timezone.utc)
+    today_start = now_utc.replace(hour=0, minute=0, second=0, microsecond=0)
+    all_orders = (
+        db.query(Order)
+        .filter(Order.user_id == user.id)
+        .all()
+    )
+    total_revenue_idr = 0.0
+    today_revenue_idr = 0.0
+    today_orders_count = 0
+    pending_payment_orders_count = 0
+    for ord_row in all_orders:
+        pay_status = getattr(ord_row, "payment_status", "LUNAS") or "LUNAS"
+        created = ord_row.created_at
+        if created and created.tzinfo is None:
+            created = created.replace(tzinfo=timezone.utc)
+        is_today = bool(created and created >= today_start)
+        if is_today:
+            today_orders_count += 1
+        if pay_status == "LUNAS":
+            total_revenue_idr += float(ord_row.total_amount or 0)
+            if is_today:
+                today_revenue_idr += float(ord_row.total_amount or 0)
+        else:
+            pending_payment_orders_count += 1
+
     priority_skus = sorted(evaluated, key=_priority_sort_key)
 
     # 7-day deterministic trend series anchored on current average margin
@@ -258,6 +287,10 @@ def build_dashboard_summary(
         recoverable_profit_idr=recoverable_profit_idr,
         pending_approvals_count=int(pending_approvals_count),
         executed_actions_count=int(executed_actions_count),
+        today_revenue_idr=round(today_revenue_idr, 2),
+        today_orders_count=int(today_orders_count),
+        total_revenue_idr=round(total_revenue_idr, 2),
+        pending_payment_orders_count=int(pending_payment_orders_count),
         simulation=SimulationParams(
             hpp_boost_pct=hpp_boost_pct,
             admin_fee_pct=override_admin_fee_pct,

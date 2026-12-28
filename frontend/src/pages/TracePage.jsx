@@ -91,14 +91,14 @@ function summarizeStep(step) {
     const bundleCount = payload.bundle_count ?? 0;
     return {
       icon: Pause,
-      badge: 'Checkpoint HITL',
+      badge: 'Wajib Disetujui',
       summary:
         payload.agent_summary ||
-        'Agen berhenti otomatis di gerbang persetujuan manusia. Tidak ada harga etalase atau pesan RFQ Telegram yang dijalankan tanpa otorisasi Anda.',
+        'AI berhenti otomatis menunggu Anda. Tidak ada harga menu atau pesan supplier yang dikirim sebelum Anda menekan Setujui.',
       chips: [
-        `Status: ${payload.status || 'PENDING_APPROVAL'}`,
-        `${priceCount} repricing`,
-        `${bundleCount} bundle`,
+        `Status: ${payload.status === 'PENDING_APPROVAL' ? 'Menunggu Anda' : payload.status === 'EXECUTED' ? 'Selesai' : payload.status || 'Menunggu Anda'}`,
+        `${priceCount} ubah harga`,
+        `${bundleCount} paket promo`,
         `+${formatIDR(savings)}`,
       ],
     };
@@ -187,7 +187,7 @@ export default function TracePage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <div>
-              <h1 className="text-2xl font-bold text-midnight-navy">Live Agent Trace</h1>
+              <h1 className="text-2xl font-bold text-midnight-navy">Alasan Rekomendasi AI</h1>
               <p className="text-xs text-light-on-surface-variant mt-0.5">
                 Ringkasan langkah penalaran AI dalam bahasa yang mudah dipahami
               </p>
@@ -223,7 +223,7 @@ export default function TracePage() {
             to="/approvals"
             className="babari-sheen inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-midnight-navy to-royal-blue text-white text-xs font-semibold shadow-md hover:opacity-95 transition-opacity"
           >
-            <span>Buka Approval Gate</span>
+            <span>Tinjau Saran AI</span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </Link>
         </div>

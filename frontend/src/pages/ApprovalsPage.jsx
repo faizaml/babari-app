@@ -1,6 +1,8 @@
 import React, { useCallback, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
+  Activity,
   Check,
   CheckCircle2,
   Loader2,
@@ -113,7 +115,7 @@ export default function ApprovalsPage() {
       showToast(
         tgOk
           ? 'Approved! Etalase terupdate & RFQ terkirim ke Telegram'
-          : 'Approved! Etalase & Audit Log diperbarui',
+          : 'Disetujui! Harga menu & Riwayat diperbarui',
         'success'
       );
       await loadApprovals({ forceSyncForm: true });
@@ -136,9 +138,9 @@ export default function ApprovalsPage() {
     setTimeout(() => setRejectShake(false), 550);
     try {
       await approvalsApi.reject(activeApproval.id, {
-        reason: 'Ditolak pemilik dari Approval Gate',
+        reason: 'Ditolak pemilik dari halaman Saran AI',
       });
-      showToast('Usulan aksi ditolak & dicatat di Audit Log', 'info');
+      showToast('Saran ditolak & dicatat di Riwayat', 'info');
       await loadApprovals({ forceSyncForm: true });
     } catch (err) {
       if (err.status === 409) {
@@ -178,7 +180,7 @@ export default function ApprovalsPage() {
         <BentoCard interactive={false} className="p-10 text-center flex flex-col items-center gap-4">
           <Sparkles className="w-10 h-10 text-royal-blue" aria-hidden="true" />
           <h1 className="text-xl font-bold text-midnight-navy">
-            Belum Ada Usulan di Approval Gate
+            Belum Ada Saran AI Terbaru
           </h1>
           <p className="text-sm text-light-on-surface-variant max-w-md">
             Jalankan babari Agent untuk menganalisis margin &amp; dead-stock sebelum mengeksekusi perubahan ke etalase dan Telegram.
@@ -197,30 +199,43 @@ export default function ApprovalsPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h1 className="text-2xl font-bold text-midnight-navy">
-                Rencana Aksi Menunggu Otorisasi
+                Saran AI Menunggu Persetujuan
               </h1>
               <p className="text-xs text-light-on-surface-variant mt-0.5">
-                Tinjau, revisi bila perlu, lalu setujui sebelum perubahan dijalankan secara permanen.
+                Tinjau, ubah angka bila perlu, lalu klik Setujui sebelum harga &amp; pesan supplier dikirim.
               </p>
             </div>
-            {activeApproval && (
-              <div className="flex items-center gap-2">
-                <span className="px-3.5 py-1.5 rounded-full bg-sky-ambient/70 text-royal-blue border border-royal-blue/25 text-xs font-bold tabular-nums">
-                  Potensi +{formatIDR(activeApproval.projected_savings_idr)}
-                </span>
-                <span
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border ${
-                    isPending
-                      ? 'bg-amber-bg text-amber-text border-amber-warn/35'
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                to="/trace"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white hover:bg-[#F3F4F6] border border-[#DDE1E7] text-xs font-semibold text-[#12151C] transition-colors"
+              >
+                <Activity className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Lihat Alasan AI</span>
+              </Link>
+              {activeApproval && (
+                <>
+                  <span className="px-3.5 py-1.5 rounded-full bg-sky-ambient/70 text-royal-blue border border-royal-blue/25 text-xs font-bold tabular-nums">
+                    Potensi +{formatIDR(activeApproval.projected_savings_idr)}
+                  </span>
+                  <span
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border ${
+                      isPending
+                        ? 'bg-amber-bg text-amber-text border-amber-warn/35'
+                        : activeApproval.status === 'EXECUTED'
+                          ? 'bg-emerald-bg text-emerald-text border-emerald-safe/35'
+                          : 'bg-coral-bg text-coral-text border-coral-danger/35'
+                    }`}
+                  >
+                    {isPending
+                      ? 'Menunggu Anda'
                       : activeApproval.status === 'EXECUTED'
-                        ? 'bg-emerald-bg text-emerald-text border-emerald-safe/35'
-                        : 'bg-coral-bg text-coral-text border-coral-danger/35'
-                  }`}
-                >
-                  {activeApproval.status}
-                </span>
-              </div>
-            )}
+                        ? 'Selesai'
+                        : 'Ditolak'}
+                  </span>
+                </>
+              )}
+            </div>
           </div>
 
           {/* Checkpoint Banner */}
@@ -239,7 +254,7 @@ export default function ApprovalsPage() {
                 ? 'Human-in-the-Loop Checkpoint — Tidak ada aksi permanen tanpa persetujuan Anda.'
                 : activeApproval?.status === 'EXECUTED'
                   ? 'Aksi telah disetujui, etalase diperbarui, dan RFQ terkirim ke Telegram.'
-                  : 'Usulan aksi ini telah ditolak dan tercatat dalam Audit Log.'}
+                  : 'Saran ini telah ditolak dan tercatat dalam Riwayat.'}
             </span>
           </div>
 
@@ -345,7 +360,7 @@ export default function ApprovalsPage() {
           <BentoCard interactive={false} className="p-6 flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-bold text-midnight-navy">
-                3. Draf Webhook RFQ Telegram
+                3. Draf Pesan Nego Supplier (Telegram)
               </h2>
               <span className="font-mono text-xs text-royal-blue">
                 @babari_agent_bot

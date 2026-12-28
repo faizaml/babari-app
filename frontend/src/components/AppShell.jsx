@@ -25,18 +25,14 @@ import { NavPillIndicator, TactileButton, useToast } from './MotionPrimitives';
 import UpdateDataModal from './UpdateDataModal';
 
 const PRIMARY_NAV_ITEMS = [
-  { to: '/', label: 'Homepage', icon: Home },
-  { to: '/trace', label: 'Agent Trace', icon: Activity },
-  { to: '/approvals', label: 'Approval Gate', icon: ShieldCheck, showBadge: true },
-  { to: '/storefront', label: 'Storefront', icon: Store },
-  { to: '/audit', label: 'Audit Log', icon: ReceiptText },
+  { to: '/', label: 'Beranda', icon: Home },
+  { to: '/storefront', label: 'Kasir & Menu', icon: Store },
+  { to: '/approvals', label: 'Saran AI', icon: ShieldCheck, showBadge: true },
+  { to: '/audit', label: 'Riwayat', icon: ReceiptText },
+  { to: '/settings', label: 'Pengaturan', icon: Settings },
 ];
 
-const SECONDARY_NAV_ITEMS = [
-  { to: '/settings', label: 'Profil & Akun', icon: Settings },
-  { to: '/onboarding', label: 'Setup & Import', icon: Plus },
-  { to: '/mobile', label: 'Mobile PWA', icon: Smartphone },
-];
+const SECONDARY_NAV_ITEMS = [];
 
 export default function AppShell({
   children,
@@ -118,11 +114,13 @@ export default function AppShell({
         )}
       </div>
 
-      {/* Primary Navigation */}
+      {/* Primary Navigation — 5 Core Items */}
       <nav aria-label="Navigasi utama" className="flex flex-col gap-1">
         {PRIMARY_NAV_ITEMS.map((item) => {
           const Icon = item.icon;
-          const active = location.pathname === item.to;
+          const active =
+            location.pathname === item.to ||
+            (item.to === '/approvals' && location.pathname === '/trace');
           return (
             <Link
               key={item.to}
@@ -150,38 +148,10 @@ export default function AppShell({
             </Link>
           );
         })}
-
-        <div className="my-2.5 h-px bg-white/10 mx-2" />
-
-        {SECONDARY_NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active = location.pathname === item.to;
-          return (
-            <Link
-              key={item.to}
-              to={item.to}
-              aria-current={active ? 'page' : undefined}
-              className={`relative flex items-center gap-3 px-3.5 py-2 rounded-[12px] text-[13px] font-medium transition-colors duration-150 ${
-                active
-                  ? 'text-white font-semibold'
-                  : 'text-white/62 hover:bg-white/8 hover:text-white'
-              }`}
-            >
-              {active && (
-                <NavPillIndicator
-                  layoutId={`${layoutIdPrefix}-pill`}
-                  className="bg-white/14 border border-white/12 rounded-[12px]"
-                />
-              )}
-              <Icon className="relative z-10 w-[17px] h-[17px] shrink-0" aria-hidden="true" />
-              <span className="relative z-10 truncate">{item.label}</span>
-            </Link>
-          );
-        })}
       </nav>
 
       {/* Sidebar Actions */}
-      <div className="flex flex-col gap-2 pt-1">
+      <div className="flex flex-col gap-2 pt-3">
         <TactileButton
           variant="secondary"
           onClick={handleRunAgent}
@@ -195,7 +165,7 @@ export default function AppShell({
             <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           )}
           <span className="truncate">
-            {runningAgent ? 'Agen Berjalan...' : 'Jalankan babari Agent'}
+            {runningAgent ? 'Menganalisis...' : 'Cek & Beri Saran AI'}
           </span>
         </TactileButton>
 
@@ -208,7 +178,7 @@ export default function AppShell({
           className="w-full py-2.5 px-4 rounded-full bg-white/8 hover:bg-white/14 border border-white/14 text-white/90 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>Update Data</span>
+          <span>Update Harga / Stok</span>
         </button>
       </div>
 

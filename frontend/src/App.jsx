@@ -23,14 +23,14 @@ import TracePage from './pages/TracePage';
 const ROUTE_TITLES = {
   '/welcome': 'babari — Autonomous Profit & Cashflow Agent',
   '/login': 'Masuk | babari',
-  '/onboarding': 'Setup Toko & Data | babari',
-  '/settings': 'Profil & Keamanan | babari',
-  '/': 'Command Center | babari',
-  '/trace': 'Live Agent Trace | babari',
-  '/approvals': 'Approval Gate | babari',
-  '/storefront': 'Live Storefront | babari',
-  '/audit': 'Webhook & Audit Log | babari',
-  '/mobile': 'Mobile Companion PWA | babari',
+  '/onboarding': 'Import Data & Setup | babari',
+  '/settings': 'Pengaturan & Keamanan | babari',
+  '/': 'Beranda | babari',
+  '/trace': 'Alasan Rekomendasi AI | babari',
+  '/approvals': 'Saran AI | babari',
+  '/storefront': 'Kasir & Menu | babari',
+  '/audit': 'Riwayat Aksi | babari',
+  '/mobile': 'Persetujuan HP | babari',
 };
 
 function RouteTitleManager() {

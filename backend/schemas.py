@@ -209,6 +209,10 @@ class DashboardSummaryResponse(BaseModel):
     recoverable_profit_idr: float
     pending_approvals_count: int
     executed_actions_count: int
+    today_revenue_idr: float = 0.0
+    today_orders_count: int = 0
+    total_revenue_idr: float = 0.0
+    pending_payment_orders_count: int = 0
     simulation: SimulationParams
     priority_skus: list[SKUOut]
     margin_trend: list[MarginTrendPoint]

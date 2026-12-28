@@ -1,15 +1,18 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  ChevronDown,
   Flame,
   Loader2,
   PackageX,
   RotateCcw,
   Search,
+  SlidersHorizontal,
   Sparkles,
   TrendingUp,
   Wallet,
@@ -27,6 +30,7 @@ import {
 import AppShell from '../components/AppShell';
 import BabariLogo from '../components/BabariLogo';
 import HealthPulse3D from '../components/HealthPulse3D';
+import HelpTooltip from '../components/HelpTooltip';
 import ModalDialog from '../components/ModalDialog';
 import {
   AnimatedNumber,
@@ -50,12 +54,20 @@ function StatusBadge({ status, label }) {
         ? 'bg-amber-bg text-amber-text border-amber-warn/30'
         : 'bg-emerald-bg text-emerald-text border-emerald-safe/30';
 
+  const friendlyLabel =
+    label ||
+    (status === 'BAHAYA'
+      ? 'Untung Tipis'
+      : status === 'DEAD_STOCK'
+        ? 'Jarang Laku'
+        : 'Aman');
+
   return (
     <span
       role="status"
       className={`inline-flex items-center px-3 py-1 rounded-full border text-xs font-semibold whitespace-nowrap ${style}`}
     >
-      {label}
+      {friendlyLabel}
     </span>
   );
 }
@@ -65,7 +77,7 @@ function MarginTooltip({ active, payload, label }) {
   const val = payload[0]?.value ?? 0;
   return (
     <div className="rounded-[10px] bg-[#141820] text-white px-3.5 py-2 shadow-xl border border-white/10 text-xs">
-      <div className="font-bold tabular-nums">{Number(val).toFixed(1)}%</div>
+      <div className="font-bold tabular-nums">{Number(val).toFixed(1)}% untung bersih</div>
       <div className="text-white/65">Hari {label}</div>
     </div>
   );
@@ -83,6 +95,7 @@ export default function DashboardPage() {
   const [summary, setSummary] = useState(null);
   const [market, setMarket] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [simDrawerOpen, setSimDrawerOpen] = useState(false);
   const [simHpp15, setSimHpp15] = useState(false);
   const [simAdmin8, setSimAdmin8] = useState(false);
   const [simulatingCrisis, setSimulatingCrisis] = useState(false);
@@ -105,7 +118,7 @@ export default function DashboardPage() {
       setSummary(sumRes);
       setMarket(mktRes);
     } catch (err) {
-      showToast(err.message || 'Gagal memuat ringkasan dashboard', 'error');
+      showToast(err.message || 'Gagal memuat ringkasan beranda', 'error');
     } finally {
       setLoading(false);
     }
@@ -125,10 +138,10 @@ export default function DashboardPage() {
     setSimulatingCrisis(true);
     try {
       await simulateApi.hppSpike({ spike_pct: 15, sku_codes: ['BJK-03'] });
-      showToast('Simulasi krisis HPP +15% diterapkan pada BJK-03', 'info');
+      showToast('Uji lonjakan modal +15% diterapkan pada BJK-03', 'info');
       await fetchData();
     } catch (err) {
-      showToast(err.message || 'Gagal simulasi krisis', 'error');
+      showToast(err.message || 'Gagal menjalankan uji lonjakan', 'error');
     } finally {
       setSimulatingCrisis(false);
     }
@@ -140,7 +153,7 @@ export default function DashboardPage() {
       await simulateApi.resetDemo();
       setSimHpp15(false);
       setSimAdmin8(false);
-      showToast('15 SKU demo berhasil dikembalikan ke nilai awal', 'success');
+      showToast('15 produk demo berhasil dikembalikan ke kondisi awal', 'success');
       await fetchData();
     } catch (err) {
       showToast(err.message || 'Gagal mereset data demo', 'error');
@@ -155,10 +168,10 @@ export default function DashboardPage() {
     try {
       const res = await agentApi.run();
       setSelectedSku(null);
-      showToast('babari Agent selesai menganalisis — buka trace', 'success');
+      showToast('Analisis selesai — silakan tinjau saran AI', 'success');
       navigate('/trace', { state: { runId: res.run_id } });
     } catch (err) {
-      showToast(err.message || 'Gagal menjalankan agen', 'error');
+      showToast(err.message || 'Gagal menjalankan analisis AI', 'error');
     } finally {
       setRunningAgent(false);
     }
@@ -185,81 +198,289 @@ export default function DashboardPage() {
             100
         )
       )
-    : 75;
+    : 0;
 
   const avgMargin = summary?.avg_margin_pct ?? 0;
   const minMargin = summary?.min_margin_pct ?? 15;
+  const lowCount = summary?.low_margin_count ?? 0;
+  const deadCount = summary?.deadstock_count ?? 0;
+  const pendingApprovals = summary?.pending_approvals_count ?? 0;
+  const pendingPayOrders = summary?.pending_payment_orders_count ?? 0;
+  const topLowSku = skus.find((s) => s.is_low_margin);
+  const topDeadSku = skus.find((s) => s.is_deadstock);
+
   const computedMarginStatus =
     summary?.margin_status ||
-    (avgMargin < minMargin
-      ? 'BAHAYA'
-      : (summary?.low_margin_count ?? 0) > 0
-        ? 'WASPADA'
-        : 'SEHAT');
+    (avgMargin < minMargin ? 'BAHAYA' : lowCount > 0 ? 'WASPADA' : 'SEHAT');
 
   const marketCommodities =
     market?.commodities || market?.indices || market?.items || [];
 
+  const isSimActive = simHpp15 || simAdmin8;
+
   return (
     <AppShell
-      pendingCount={summary?.pending_approvals_count ?? 0}
+      pendingCount={pendingApprovals}
       onDataUpdated={fetchData}
       onSearchClick={() => searchInputRef.current?.focus()}
     >
       <div className="flex flex-col gap-5">
-        {/* Greeting Header matching monochrome reference image */}
+        {/* Greeting Header + Collapsed Simulation / Demo Control */}
         <header className="flex flex-wrap items-end justify-between gap-4 pt-1">
           <div className="flex flex-col gap-1">
             <span className="text-xl sm:text-2xl font-normal text-[#374151] leading-tight">
-              Selamat datang,
+              Halo,
             </span>
-            <h1 className="text-3xl sm:text-[40px] font-bold tracking-tight text-[#12151C] leading-none">
+            <h1 className="text-3xl sm:text-[38px] font-bold tracking-tight text-[#12151C] leading-none">
               {summary?.store_name || user?.store_name || 'Kopi Senja'}!
             </h1>
             <div className="flex flex-wrap items-center gap-2 pt-1.5">
               <p className="text-sm text-light-on-surface-variant">
-                Ringkasan kesehatan margin, stok, dan agen toko Anda hari ini.
+                Ringkasan untung, stok, dan penjualan kasir Anda hari ini.
               </p>
               <span className="px-2.5 py-0.5 rounded-full bg-[#ECEFF3] border border-[#DDE1E7] text-[11px] font-semibold text-[#374151]">
                 {user?.business_type || 'UMKM F&B'}
               </span>
+              {isSimActive && (
+                <span className="px-2.5 py-0.5 rounded-full bg-[#181C24] text-white text-[11px] font-semibold">
+                  Simulasi Aktif
+                </span>
+              )}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            aria-expanded={simDrawerOpen}
+            onClick={() => setSimDrawerOpen((v) => !v)}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-xs font-semibold transition-colors cursor-pointer ${
+              isSimActive || simDrawerOpen
+                ? 'bg-[#181C24] text-white border-[#181C24]'
+                : 'bg-white hover:bg-[#F3F4F6] border-[#E2E6EC] text-[#374151]'
+            }`}
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Mode Simulasi / Demo</span>
+            <ChevronDown
+              className={`w-3.5 h-3.5 transition-transform ${
+                simDrawerOpen ? 'rotate-180' : ''
+              }`}
+              aria-hidden="true"
+            />
+          </button>
+        </header>
+
+        {/* Collapsible Simulation / Demo Drawer (hidden by default so UI stays clean) */}
+        <AnimatePresence>
+          {simDrawerOpen && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.2 }}
+              className="overflow-hidden"
+            >
+              <div className="rounded-[18px] bg-[#F3F4F6] border border-[#DDE1E7] p-4 flex flex-wrap items-center justify-between gap-3">
+                <div className="text-xs text-[#374151] max-w-md">
+                  <strong className="text-[#12151C]">Panel Khusus Simulasi &amp; Presentasi:</strong>{' '}
+                  Uji dampak kalau harga bahan naik atau potongan aplikasi meningkat tanpa merusak data asli.
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    aria-pressed={simHpp15}
+                    onClick={() => setSimHpp15((v) => !v)}
+                    className={`px-3 py-1.5 rounded-full border text-xs font-semibold transition-colors cursor-pointer ${
+                      simHpp15
+                        ? 'bg-[#181C24] text-white border-[#181C24]'
+                        : 'bg-white border-[#D4D9E1] text-[#12151C] hover:border-[#374151]'
+                    }`}
+                  >
+                    Modal Bahan +15%
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={simAdmin8}
+                    onClick={() => setSimAdmin8((v) => !v)}
+                    className={`px-3 py-1.5 rounded-full border text-xs font-semibold transition-colors cursor-pointer ${
+                      simAdmin8
+                        ? 'bg-[#181C24] text-white border-[#181C24]'
+                        : 'bg-white border-[#D4D9E1] text-[#12151C] hover:border-[#374151]'
+                    }`}
+                  >
+                    Potongan App 8%
+                  </button>
+                  <button
+                    type="button"
+                    disabled={simulatingCrisis}
+                    onClick={handleTriggerCrisisHpp}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white hover:bg-amber-bg border border-[#D4D9E1] text-xs font-semibold text-[#12151C] cursor-pointer disabled:opacity-50"
+                  >
+                    <Flame className="w-3.5 h-3.5 text-amber-warn" aria-hidden="true" />
+                    <span>{simulatingCrisis ? 'Memicu...' : 'Lonjakan BJK-03'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={resettingDemo}
+                    onClick={handleResetDemo}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-white hover:bg-[#ECEFF3] border border-[#D4D9E1] text-xs font-semibold text-[#525866] cursor-pointer disabled:opacity-50"
+                  >
+                    {resettingDemo ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                    )}
+                    <span>Reset Demo</span>
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Plain-Language "Fokus Hari Ini" Banner */}
+        <section
+          aria-label="Fokus hari ini"
+          className={`rounded-[20px] border p-5 flex flex-wrap items-center justify-between gap-4 ${
+            lowCount > 0 || deadCount > 0
+              ? 'bg-white border-[#DDE1E7] shadow-xs'
+              : 'bg-emerald-bg/70 border-emerald-safe/30'
+          }`}
+        >
+          <div className="flex items-start gap-3 max-w-2xl">
+            <span
+              className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+                lowCount > 0 || deadCount > 0
+                  ? 'bg-[#141820] text-white'
+                  : 'bg-emerald-safe text-white'
+              }`}
+            >
+              {lowCount > 0 || deadCount > 0 ? (
+                <AlertTriangle className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+              )}
+            </span>
+            <div className="text-sm text-[#1F242E] leading-relaxed">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-light-outline mb-0.5">
+                Yang Perlu Anda Cek Hari Ini
+              </div>
+              {lowCount > 0 || deadCount > 0 ? (
+                <p>
+                  {lowCount > 0 && (
+                    <>
+                      Ada <strong>{lowCount} produk untungnya menipis</strong>
+                      {topLowSku
+                        ? ` (paling tipis: ${topLowSku.name} tinggal ${topLowSku.margin_pct.toFixed(1)}%)`
+                        : ''}
+                    </>
+                  )}
+                  {lowCount > 0 && deadCount > 0 && ' dan '}
+                  {deadCount > 0 && (
+                    <>
+                      <strong>{deadCount} stok jarang laku</strong> lebih dari{' '}
+                      {summary?.deadstock_days ?? 20} hari
+                      {topDeadSku ? ` (mis. ${topDeadSku.name})` : ''}
+                    </>
+                  )}
+                  .
+                  {pendingPayOrders > 0 && (
+                    <>
+                      {' '}
+                      <Link
+                        to="/storefront"
+                        className="underline font-semibold text-[#12151C]"
+                      >
+                        {pendingPayOrders} pembayaran QRIS/Transfer menunggu konfirmasi.
+                      </Link>
+                    </>
+                  )}
+                </p>
+              ) : (
+                <p className="text-emerald-text font-medium">
+                  Semua produk di toko Anda berada di atas batas untung aman ({minMargin}%). Kerja bagus!
+                </p>
+              )}
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              disabled={resettingDemo}
-              onClick={handleResetDemo}
-              title="Kembalikan 15 SKU demo ke harga & HPP awal"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white hover:bg-[#F3F4F6] border border-[#E2E6EC] text-xs font-semibold text-[#374151] shadow-xs transition-colors cursor-pointer disabled:opacity-50"
-            >
-              {resettingDemo ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
-              ) : (
-                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-              )}
-              <span>Reset Demo</span>
-            </button>
+            {pendingApprovals > 0 ? (
+              <Link
+                to="/approvals"
+                className="babari-sheen inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#12151C] text-white text-xs font-semibold hover:bg-[#252B36] transition-colors"
+              >
+                <span>Tinjau Saran AI ({pendingApprovals})</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              </Link>
+            ) : (
+              <TactileButton
+                variant="primary"
+                onClick={handleRunAgent}
+                disabled={runningAgent}
+                className="px-5 py-2.5 text-xs"
+              >
+                {runningAgent ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+                <span>{runningAgent ? 'Menganalisis...' : 'Cari Solusi AI'}</span>
+              </TactileButton>
+            )}
           </div>
-        </header>
+        </section>
 
-        {/* Row 1: 4 Monochrome KPI Cards including compact HealthPulse3D */}
+        {/* Row 1: 4 Easy-to-Understand KPI Cards */}
         <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-          {/* Card 1: Profit Diselamatkan */}
+          {/* Card 1: Omzet Kasir Hari Ini (connected to real POS orders!) */}
+          <BentoCard className="p-5 flex flex-col justify-between gap-3 min-h-[168px]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="w-9 h-9 rounded-[11px] bg-[#ECEFF3] text-[#1F242E] flex items-center justify-center shrink-0">
+                <Wallet className="w-[18px] h-[18px]" aria-hidden="true" />
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-[#F3F4F6] border border-[#E5E7EB] text-[10.5px] font-semibold text-[#525866] tabular-nums">
+                {summary?.today_orders_count ?? 0} pesanan
+              </span>
+            </div>
+
+            <div>
+              <h2 className="text-xs font-medium text-light-on-surface-variant flex items-center gap-1">
+                <span>Omzet Kasir Hari Ini</span>
+                <HelpTooltip text="Total uang masuk yang sudah berstatus LUNAS dari tab Kasir & Menu hari ini." />
+              </h2>
+              <p className="text-2xl font-bold text-[#12151C] tabular-nums mt-0.5 tracking-tight">
+                <AnimatedNumber
+                  value={summary?.today_revenue_idr ?? 0}
+                  formatter={(v) => formatIDR(v)}
+                />
+              </p>
+            </div>
+
+            <Link
+              to="/storefront"
+              className="text-[11px] font-semibold text-[#374151] hover:text-[#12151C] inline-flex items-center gap-1"
+            >
+              <span>Total semua: {formatIDR(summary?.total_revenue_idr ?? 0)}</span>
+              <ArrowRight className="w-3 h-3" aria-hidden="true" />
+            </Link>
+          </BentoCard>
+
+          {/* Card 2: Potensi Tambahan Untung */}
           <BentoCard className="p-5 flex flex-col justify-between gap-3 min-h-[168px]">
             <div className="flex items-center justify-between gap-2">
               <span className="w-9 h-9 rounded-[11px] bg-[#ECEFF3] text-[#1F242E] flex items-center justify-center shrink-0">
                 <TrendingUp className="w-[18px] h-[18px]" aria-hidden="true" />
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-[#F3F4F6] border border-[#E5E7EB] text-[10.5px] font-semibold text-[#525866]">
-                /bulan
+              <span className="text-[11px] font-semibold text-emerald-text">
+                Rekomendasi AI
               </span>
             </div>
 
             <div>
-              <h2 className="text-xs font-medium text-light-on-surface-variant">
-                Profit Diselamatkan
+              <h2 className="text-xs font-medium text-light-on-surface-variant flex items-center gap-1">
+                <span>Potensi Tambahan Untung</span>
+                <HelpTooltip text="Perkiraan uang ekstra jika produk yang untungnya tipis dinaikkan harganya & stok jarang laku dijual paket." />
               </h2>
               <p className="text-2xl font-bold text-[#12151C] tabular-nums mt-0.5 tracking-tight">
                 +
@@ -270,50 +491,29 @@ export default function DashboardPage() {
               </p>
             </div>
 
-            <div className="flex items-end justify-between gap-2">
-              <span className="text-[11px] font-semibold text-emerald-text whitespace-nowrap">
-                ↑ AI Autopilot
+            <div className="flex items-center justify-between text-[11px] text-light-outline">
+              <span>Rata-rata untung:</span>
+              <span className="font-bold text-[#12151C] tabular-nums">
+                {avgMargin.toFixed(1)}% (target ≥ {minMargin}%)
               </span>
-              <svg
-                viewBox="0 0 96 32"
-                className="w-20 h-7 overflow-visible shrink-0"
-                fill="none"
-                aria-hidden="true"
-              >
-                <defs>
-                  <linearGradient id="kpiSparkFill1" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#6B7280" stopOpacity="0.28" />
-                    <stop offset="100%" stopColor="#E5E7EB" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-                <path
-                  d="M2 27 C 18 25, 28 16, 44 18 C 60 20, 72 9, 94 4 L 94 31 L 2 31 Z"
-                  fill="url(#kpiSparkFill1)"
-                />
-                <path
-                  d="M2 27 C 18 25, 28 16, 44 18 C 60 20, 72 9, 94 4"
-                  stroke="#1F242E"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-              </svg>
             </div>
           </BentoCard>
 
-          {/* Card 2: Nilai Dead-Stock */}
+          {/* Card 3: Modal Stok Jarang Laku */}
           <BentoCard className="p-5 flex flex-col justify-between gap-3 min-h-[168px]">
             <div className="flex items-center justify-between gap-2">
               <span className="w-9 h-9 rounded-[11px] bg-[#ECEFF3] text-[#1F242E] flex items-center justify-center shrink-0">
                 <PackageX className="w-[18px] h-[18px]" aria-hidden="true" />
               </span>
               <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-bg text-amber-text border border-amber-warn/30 text-[10.5px] font-semibold whitespace-nowrap">
-                {summary?.deadstock_count ?? 0} SKU Macet
+                {deadCount} barang
               </span>
             </div>
 
             <div>
-              <h2 className="text-xs font-medium text-light-on-surface-variant">
-                Nilai Dead-Stock (&gt;{summary?.deadstock_days ?? 20} hr)
+              <h2 className="text-xs font-medium text-light-on-surface-variant flex items-center gap-1">
+                <span>Modal Stok Jarang Laku</span>
+                <HelpTooltip text="Uang modal yang masih mengendap di produk yang belum terjual lebih dari batas hari toko Anda." />
               </h2>
               <p className="text-2xl font-bold text-[#12151C] tabular-nums mt-0.5 tracking-tight">
                 <AnimatedNumber
@@ -325,7 +525,7 @@ export default function DashboardPage() {
 
             <div className="flex flex-col gap-1">
               <div className="flex items-center justify-between text-[11px] text-light-outline">
-                <span>Potensi Likuidasi</span>
+                <span>Bisa cair jadi kas</span>
                 <span className="font-semibold text-[#1F242E] tabular-nums">
                   {liquidationPct}%
                 </span>
@@ -339,103 +539,36 @@ export default function DashboardPage() {
             </div>
           </BentoCard>
 
-          {/* Card 3: Rata-rata Margin + Quick Sim Toggles */}
-          <BentoCard className="p-5 flex flex-col justify-between gap-3 min-h-[168px]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="w-9 h-9 rounded-[11px] bg-[#ECEFF3] text-[#1F242E] flex items-center justify-center shrink-0">
-                <Wallet className="w-[18px] h-[18px]" aria-hidden="true" />
-              </span>
-              <span
-                className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[10.5px] font-semibold tabular-nums whitespace-nowrap ${
-                  avgMargin < minMargin
-                    ? 'bg-coral-bg text-coral-text border-coral-danger/30'
-                    : (summary?.low_margin_count ?? 0) > 0
-                      ? 'bg-amber-bg text-amber-text border-amber-warn/30'
-                      : 'bg-emerald-bg text-emerald-text border-emerald-safe/30'
-                }`}
-              >
-                {summary?.low_margin_count
-                  ? `${summary.low_margin_count} Bahaya`
-                  : 'Aman'}
-              </span>
-            </div>
-
-            <div>
-              <h2 className="text-xs font-medium text-light-on-surface-variant">
-                Rata-rata Margin (Min {minMargin}%)
-              </h2>
-              <p className="text-2xl font-bold text-[#12151C] tabular-nums mt-0.5 tracking-tight">
-                <AnimatedNumber
-                  value={avgMargin}
-                  formatter={(v) => `${v.toFixed(1)}%`}
-                />
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                aria-pressed={simHpp15}
-                onClick={() => setSimHpp15((v) => !v)}
-                className={`px-2 py-1 rounded-full border text-[10.5px] font-semibold transition-all cursor-pointer tabular-nums active:scale-95 whitespace-nowrap ${
-                  simHpp15
-                    ? 'bg-[#181C24] text-white border-[#181C24] shadow-xs'
-                    : 'bg-[#F3F4F6] border-[#E2E6EC] text-[#374151] hover:border-[#9CA3AF]'
-                }`}
-              >
-                HPP +15%
-              </button>
-              <button
-                type="button"
-                aria-pressed={simAdmin8}
-                onClick={() => setSimAdmin8((v) => !v)}
-                className={`px-2 py-1 rounded-full border text-[10.5px] font-semibold transition-all cursor-pointer tabular-nums active:scale-95 whitespace-nowrap ${
-                  simAdmin8
-                    ? 'bg-[#181C24] text-white border-[#181C24] shadow-xs'
-                    : 'bg-[#F3F4F6] border-[#E2E6EC] text-[#374151] hover:border-[#9CA3AF]'
-                }`}
-              >
-                Admin 8%
-              </button>
-            </div>
-          </BentoCard>
-
           {/* Card 4: Compact HealthPulse3D with On/Off toggle */}
           <HealthPulse3D
             marginStatus={computedMarginStatus}
             avgMarginPct={avgMargin}
-            isSimulating={simHpp15 || simAdmin8}
+            isSimulating={isSimActive}
           />
         </section>
 
-        {/* Row 2: Monochrome Recharts Margin Overview + Dual-Layer Market Index */}
+        {/* Row 2: Margin Trend Chart + Market Price Check */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          {/* Margin Overview Area Chart (8 cols) */}
           <BentoCard className="lg:col-span-8 p-6 flex flex-col justify-between gap-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="text-[16px] font-bold text-[#12151C]">
-                  Pergerakan Rata-rata Margin Bersih
+                <h2 className="text-[16px] font-bold text-[#12151C] flex items-center gap-1.5">
+                  <span>Tren Untung Bersih Rata-rata</span>
+                  <HelpTooltip text="Persentase sisa uang setelah harga jual dikurangi modal bahan dan potongan aplikasi." />
                 </h2>
                 <div className="flex items-baseline gap-2.5 mt-1">
                   <span className="text-2xl sm:text-3xl font-bold text-[#12151C] tabular-nums">
                     {avgMargin.toFixed(1)}%
                   </span>
                   <span className="text-xs font-medium text-light-on-surface-variant tabular-nums">
-                    Guardrail aman ≥ {minMargin}%
+                    Batas untung aman toko: {minMargin}%
                   </span>
                 </div>
               </div>
 
-              {(simHpp15 || simAdmin8) ? (
-                <span className="px-3 py-1 rounded-full bg-[#181C24] text-white text-[11px] font-semibold">
-                  Simulasi Aktif{simHpp15 ? ' • HPP +15%' : ''}{simAdmin8 ? ' • Admin 8%' : ''}
-                </span>
-              ) : (
-                <span className="px-3 py-1 rounded-full bg-[#F3F4F6] border border-[#E6E8EC] text-[11px] font-semibold text-[#525866]">
-                  Tren Harian
-                </span>
-              )}
+              <span className="px-3 py-1 rounded-full bg-[#F3F4F6] border border-[#E6E8EC] text-[11px] font-semibold text-[#525866]">
+                7 Hari Terakhir
+              </span>
             </div>
 
             <div className="w-full h-52">
@@ -483,11 +616,11 @@ export default function DashboardPage() {
             </div>
           </BentoCard>
 
-          {/* Indeks Harga Bahan Pokok F&B (4 cols, ranked style matching Top Products) */}
           <BentoCard className="lg:col-span-4 p-6 flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-[16px] font-bold text-[#12151C]">
-                Indeks Bahan Pokok F&amp;B
+              <h2 className="text-[16px] font-bold text-[#12151C] flex items-center gap-1.5">
+                <span>Harga Pasar Bahan</span>
+                <HelpTooltip text="Acuan kenaikan harga bahan di pasaran untuk mengecek apakah tagihan supplier Anda masih wajar." />
               </h2>
               <span className="text-xs font-bold text-emerald-text tabular-nums">
                 +{market?.overall_coffee_index_change_pct ?? 3.2}%
@@ -518,7 +651,7 @@ export default function DashboardPage() {
                         <div className="text-[11px] text-light-outline tabular-nums truncate">
                           {unitPrice
                             ? `${formatIDR(unitPrice)}${item.unit ? `/${item.unit}` : ''}`
-                            : item.category || 'Referensi pasar'}
+                            : item.category || 'Harga pasar'}
                         </div>
                       </div>
                     </div>
@@ -536,38 +669,28 @@ export default function DashboardPage() {
 
               {market?.internal_vs_market_alerts?.[0] && (
                 <div className="rounded-[12px] bg-[#F3F4F6] border border-[#E2E6EC] p-3 text-[11px] text-light-on-surface-variant leading-relaxed">
-                  <strong className="text-[#12151C]">
-                    {market.internal_vs_market_alerts[0].sku_code}
-                  </strong>{' '}
-                  naik{' '}
+                  Harga <strong className="text-[#12151C]">{market.internal_vs_market_alerts[0].sku_code}</strong> naik{' '}
                   <span className="text-coral-text font-semibold">
                     +{market.internal_vs_market_alerts[0].internal_hike_pct}%
                   </span>{' '}
-                  vs pasar +{market.internal_vs_market_alerts[0].market_benchmark_pct}% (selisih +
-                  {market.internal_vs_market_alerts[0].spread_pct}%).
+                  dari supplier (pasar hanya +{market.internal_vs_market_alerts[0].market_benchmark_pct}%).
                 </div>
               )}
             </div>
 
-            <div className="flex items-center justify-between pt-1 border-t border-[#ECEFF3]">
-              <span className="text-[11px] text-light-outline">Uji krisis HPP DB:</span>
-              <button
-                type="button"
-                disabled={simulatingCrisis}
-                onClick={handleTriggerCrisisHpp}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1F242E] hover:underline cursor-pointer disabled:opacity-50"
-              >
-                <Flame className="w-3 h-3" aria-hidden="true" />
-                <span>{simulatingCrisis ? 'Memicu...' : 'Picu Spike BJK-03'}</span>
-              </button>
-            </div>
+            <Link
+              to="/approvals"
+              className="text-xs font-semibold text-[#374151] hover:text-[#12151C] inline-flex items-center justify-between pt-2 border-t border-[#ECEFF3]"
+            >
+              <span>Lihat draf nego supplier</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </Link>
           </BentoCard>
         </section>
 
-        {/* Row 3: Obsidian Feature Banner + Recent Activity Summary (matching bottom row of reference image) */}
+        {/* Row 3: Compact Obsidian CTA + Quick Shortcuts */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-5 babari-hero-card rounded-[22px] p-6 sm:p-7 text-white flex flex-col justify-between gap-5 min-h-[196px]">
-            {/* Sculptural silver curve */}
+          <div className="lg:col-span-5 babari-hero-card rounded-[22px] p-6 sm:p-7 text-white flex flex-col justify-between gap-5 min-h-[186px]">
             <svg
               viewBox="0 0 360 220"
               preserveAspectRatio="xMaxYMid slice"
@@ -587,13 +710,13 @@ export default function DashboardPage() {
               </defs>
             </svg>
 
-            <div className="relative z-10 flex flex-col gap-2.5">
+            <div className="relative z-10 flex flex-col gap-2">
               <BabariLogo darkHero size="sm" showTagline={false} />
               <h2 className="text-xl sm:text-2xl font-bold leading-snug tracking-tight max-w-xs">
-                Lindungi Profit dengan babari Agent
+                Butuh Bantuan Hitung Harga &amp; Promo?
               </h2>
               <p className="text-xs text-white/70 max-w-xs">
-                Audit margin otomatis, usulan bundling dead-stock, dan draf RFQ supplier dalam satu klik.
+                Biarkan AI memeriksa seluruh produk Anda dan menyiapkan saran yang tetap wajib Anda setujui dulu.
               </p>
             </div>
 
@@ -609,7 +732,7 @@ export default function DashboardPage() {
                 ) : (
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                 )}
-                <span>{runningAgent ? 'Agen Menganalisis...' : 'Jalankan Agent'}</span>
+                <span>{runningAgent ? 'Menganalisis...' : 'Cek & Beri Saran AI'}</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </TactileButton>
             </div>
@@ -618,13 +741,13 @@ export default function DashboardPage() {
           <BentoCard className="lg:col-span-7 p-6 flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-[16px] font-bold text-[#12151C]">
-                Status Eksekusi &amp; Antrean
+                Ringkasan Aktivitas Toko
               </h2>
               <Link
                 to="/audit"
                 className="text-xs font-semibold text-[#374151] hover:text-[#12151C] inline-flex items-center gap-1"
               >
-                Lihat Log
+                Lihat Riwayat
                 <ArrowRight className="w-3 h-3" aria-hidden="true" />
               </Link>
             </div>
@@ -632,13 +755,13 @@ export default function DashboardPage() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="rounded-[14px] bg-[#F3F4F6] border border-[#E6E8EC] p-4 flex flex-col gap-1">
                 <div className="flex items-center justify-between text-xs text-light-on-surface-variant">
-                  <span>Intervensi Sukses</span>
+                  <span>Saran Selesai</span>
                   <CheckCircle2 className="w-4 h-4 text-emerald-safe" aria-hidden="true" />
                 </div>
                 <div className="text-2xl font-bold text-[#12151C] tabular-nums">
                   {summary?.executed_actions_count ?? 0}
                 </div>
-                <span className="text-[11px] text-light-outline">Tercatat di Audit Log</span>
+                <span className="text-[11px] text-light-outline">Sudah dijalankan</span>
               </div>
 
               <Link
@@ -646,13 +769,13 @@ export default function DashboardPage() {
                 className="rounded-[14px] bg-[#F3F4F6] hover:bg-[#ECEFF3] border border-[#E6E8EC] p-4 flex flex-col gap-1 transition-colors"
               >
                 <div className="flex items-center justify-between text-xs text-light-on-surface-variant">
-                  <span>Menunggu Approval</span>
+                  <span>Menunggu Anda</span>
                   <Activity className="w-4 h-4 text-[#1F242E]" aria-hidden="true" />
                 </div>
                 <div className="text-2xl font-bold text-[#12151C] tabular-nums">
-                  {summary?.pending_approvals_count ?? 0}
+                  {pendingApprovals}
                 </div>
-                <span className="text-[11px] text-[#374151] font-medium">Buka Approval Gate →</span>
+                <span className="text-[11px] text-[#374151] font-medium">Buka Saran AI →</span>
               </Link>
 
               <Link
@@ -660,27 +783,27 @@ export default function DashboardPage() {
                 className="rounded-[14px] bg-[#F3F4F6] hover:bg-[#ECEFF3] border border-[#E6E8EC] p-4 flex flex-col gap-1 transition-colors"
               >
                 <div className="flex items-center justify-between text-xs text-light-on-surface-variant">
-                  <span>Total SKU Aktif</span>
+                  <span>Total Produk</span>
                   <Sparkles className="w-4 h-4 text-[#374151]" aria-hidden="true" />
                 </div>
                 <div className="text-2xl font-bold text-[#12151C] tabular-nums">
                   {summary?.total_skus ?? skus.length}
                 </div>
-                <span className="text-[11px] text-[#374151] font-medium">Kelola Menu &amp; POS →</span>
+                <span className="text-[11px] text-[#374151] font-medium">Kasir &amp; Menu →</span>
               </Link>
             </div>
           </BentoCard>
         </section>
 
-        {/* Row 4: Priority SKU Table */}
+        {/* Row 4: Plain-Indonesian Product Table */}
         <BentoCard interactive={false} className="p-6 flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 id={tableHeadingId} className="text-[16px] font-bold text-[#12151C]">
-                Kesehatan Margin SKU Prioritas ({filteredSkus.length})
+                Daftar Keuntungan per Produk ({filteredSkus.length})
               </h2>
               <p className="text-xs text-light-on-surface-variant">
-                Klik baris SKU untuk melihat breakdown deterministik rumus margin bersih.
+                Klik salah satu produk untuk melihat rincian hitungan modal, potongan aplikasi, dan untung bersihnya.
               </p>
             </div>
 
@@ -693,8 +816,8 @@ export default function DashboardPage() {
                 <input
                   ref={searchInputRef}
                   type="search"
-                  aria-label="Cari kode atau nama SKU"
-                  placeholder="Cari SKU / produk..."
+                  aria-label="Cari kode atau nama produk"
+                  placeholder="Cari produk..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="pl-8 pr-3 py-1.5 rounded-full border border-[#E2E6EC] bg-white text-xs text-[#12151C] placeholder:text-light-outline w-44 sm:w-52"
@@ -704,15 +827,15 @@ export default function DashboardPage() {
               <div className="flex items-center gap-1 p-1 rounded-full bg-[#F3F4F6] border border-[#E6E8EC]">
                 {[
                   { key: 'ALL', label: 'Semua' },
-                  { key: 'BAHAYA', label: 'Bahaya' },
-                  { key: 'DEAD_STOCK', label: 'Dead-Stock' },
+                  { key: 'BAHAYA', label: 'Untung Tipis' },
+                  { key: 'DEAD_STOCK', label: 'Jarang Laku' },
                   { key: 'AMAN', label: 'Aman' },
                 ].map((f) => (
                   <button
                     key={f.key}
                     type="button"
                     onClick={() => setStatusFilter(f.key)}
-                    className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                    className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                       statusFilter === f.key
                         ? 'bg-[#181C24] text-white'
                         : 'text-light-on-surface-variant hover:text-[#12151C]'
@@ -733,16 +856,16 @@ export default function DashboardPage() {
           >
             <table className="w-full text-left border-collapse">
               <caption className="visually-hidden">
-                Daftar kesehatan margin dan status stok seluruh SKU toko
+                Daftar modal, harga jual, potongan aplikasi, dan untung bersih seluruh produk
               </caption>
               <thead className="bg-[#F3F4F6] border-b border-[#E6E8EC] text-xs font-semibold text-light-on-surface-variant">
                 <tr>
-                  <th scope="col" className="px-4 py-3">SKU</th>
+                  <th scope="col" className="px-4 py-3">Kode</th>
                   <th scope="col" className="px-4 py-3">Nama Produk</th>
-                  <th scope="col" className="px-4 py-3">HPP Modal</th>
+                  <th scope="col" className="px-4 py-3">Modal</th>
                   <th scope="col" className="px-4 py-3">Harga Jual</th>
-                  <th scope="col" className="px-4 py-3">Admin %</th>
-                  <th scope="col" className="px-4 py-3">Margin Bersih %</th>
+                  <th scope="col" className="px-4 py-3">Potongan App</th>
+                  <th scope="col" className="px-4 py-3">Untung Bersih</th>
                   <th scope="col" className="px-4 py-3">Stok</th>
                   <th scope="col" className="px-4 py-3">Status</th>
                 </tr>
@@ -751,14 +874,14 @@ export default function DashboardPage() {
                 {loading && (
                   <tr>
                     <td colSpan={8} className="px-4 py-8 text-center text-light-outline text-xs">
-                      Memuat data SKU deterministik...
+                      Memuat daftar produk...
                     </td>
                   </tr>
                 )}
                 {!loading && filteredSkus.length === 0 && (
                   <tr>
                     <td colSpan={8} className="px-4 py-8 text-center text-light-outline text-xs">
-                      Tidak ada SKU yang cocok dengan filter pencarian.
+                      Tidak ada produk yang cocok dengan pencarian.
                     </td>
                   </tr>
                 )}
@@ -782,7 +905,7 @@ export default function DashboardPage() {
                       <div>{sku.name}</div>
                       {sku.is_bundled && (
                         <span className="text-[11px] font-semibold text-[#374151]">
-                          ✦ Auto-Bundle Aktif
+                          ✦ Paket Promo Aktif
                         </span>
                       )}
                     </td>
@@ -792,15 +915,20 @@ export default function DashboardPage() {
                     <td className="px-4 py-3 tabular-nums text-[#12151C]">
                       {formatIDR(sku.selling_price)}
                     </td>
-                    <td className="px-4 py-3 tabular-nums text-[#12151C]">
+                    <td className="px-4 py-3 tabular-nums text-[#525866]">
                       {sku.effective_admin_fee_pct}%
                     </td>
-                    <td
-                      className={`px-4 py-3 tabular-nums font-semibold ${
-                        sku.is_low_margin ? 'text-coral-text' : 'text-[#12151C]'
-                      }`}
-                    >
-                      {sku.margin_pct.toFixed(1)}%
+                    <td className="px-4 py-3 tabular-nums">
+                      <div
+                        className={`font-semibold ${
+                          sku.is_low_margin ? 'text-coral-text' : 'text-[#12151C]'
+                        }`}
+                      >
+                        {sku.margin_pct.toFixed(1)}%
+                      </div>
+                      <div className="text-[11px] text-light-outline">
+                        {formatIDR(sku.margin_bersih)}/pcs
+                      </div>
                     </td>
                     <td className="px-4 py-3 tabular-nums text-light-on-surface-variant">
                       {sku.stock} pcs
@@ -816,17 +944,17 @@ export default function DashboardPage() {
         </BentoCard>
       </div>
 
-      {/* Margin Breakdown Modal */}
+      {/* Product Profit Breakdown Modal */}
       <ModalDialog
         open={Boolean(selectedSku)}
         onClose={() => setSelectedSku(null)}
         titleId={breakdownTitleId}
         title={
           selectedSku
-            ? `Breakdown Margin — ${selectedSku.sku_code} (${selectedSku.name})`
-            : 'Breakdown Margin SKU'
+            ? `Rincian Untung — ${selectedSku.name} (${selectedSku.sku_code})`
+            : 'Rincian Untung Produk'
         }
-        subtitle="Audit deterministik Python (0% halusinasi LLM)"
+        subtitle="Hitungan pasti dari harga jual dikurangi modal dan potongan aplikasi"
       >
         {selectedSku && (
           <div className="flex flex-col gap-4">
@@ -838,14 +966,14 @@ export default function DashboardPage() {
                 </div>
               </div>
               <div className="rounded-[12px] bg-[#F3F4F6] p-3">
-                <div className="text-[11px] text-light-outline">HPP Modal</div>
+                <div className="text-[11px] text-light-outline">Modal per Produk</div>
                 <div className="text-sm font-bold tabular-nums text-[#12151C]">
                   {formatIDR(selectedSku.effective_hpp)}
                 </div>
               </div>
               <div className="rounded-[12px] bg-[#F3F4F6] p-3">
                 <div className="text-[11px] text-light-outline">
-                  Biaya Admin ({selectedSku.effective_admin_fee_pct}%)
+                  Potongan ({selectedSku.effective_admin_fee_pct}%)
                 </div>
                 <div className="text-sm font-bold tabular-nums text-[#12151C]">
                   {formatIDR(selectedSku.admin_fee_idr)}
@@ -857,29 +985,29 @@ export default function DashboardPage() {
                 }`}
               >
                 <div className="text-[11px] text-light-on-surface-variant">
-                  Margin Bersih
+                  Untung Bersih
                 </div>
                 <div
                   className={`text-sm font-bold tabular-nums ${
                     selectedSku.is_low_margin ? 'text-coral-text' : 'text-emerald-text'
                   }`}
                 >
-                  {formatIDR(selectedSku.margin_bersih)} ({selectedSku.margin_pct.toFixed(2)}%)
+                  {formatIDR(selectedSku.margin_bersih)} ({selectedSku.margin_pct.toFixed(1)}%)
                 </div>
               </div>
             </div>
 
             <div className="babari-obsidian-code rounded-[14px] p-4 font-mono text-xs text-white/95 leading-relaxed overflow-x-auto">
-              <div className="text-[#9CA3AF] mb-1">// Formula Deterministik babari</div>
+              <div className="text-[#9CA3AF] mb-1">// Cara Hitung Pasti (Python)</div>
               <div>
-                margin_bersih = {selectedSku.selling_price} - {selectedSku.effective_hpp} - (
-                {selectedSku.selling_price} * {selectedSku.effective_admin_fee_pct} / 100) ={' '}
+                Untung Bersih = {formatIDR(selectedSku.selling_price)} - {formatIDR(selectedSku.effective_hpp)} -{' '}
+                {formatIDR(selectedSku.admin_fee_idr)} ={' '}
                 <span className="text-white font-semibold">
                   {formatIDR(selectedSku.margin_bersih)}
                 </span>
               </div>
               <div>
-                margin_pct = ({selectedSku.margin_bersih} / {selectedSku.selling_price}) * 100 ={' '}
+                Persentase = ({formatIDR(selectedSku.margin_bersih)} / {formatIDR(selectedSku.selling_price)}) × 100 ={' '}
                 <span className="text-white font-semibold">
                   {selectedSku.margin_pct.toFixed(2)}%
                 </span>
@@ -891,11 +1019,11 @@ export default function DashboardPage() {
                 Supplier: <strong className="text-[#12151C]">{selectedSku.supplier_name || '-'}</strong>
               </span>
               <span>
-                Umur Stok Macet: <strong className="text-[#12151C]">{selectedSku.days_unsold} hari</strong>
+                Belum laku selama: <strong className="text-[#12151C]">{selectedSku.days_unsold} hari</strong>
               </span>
               {selectedSku.hpp_change_pct !== null && (
                 <span>
-                  Perubahan HPP:{' '}
+                  Perubahan modal:{' '}
                   <strong
                     className={
                       selectedSku.hpp_change_pct > 0 ? 'text-coral-text' : 'text-emerald-text'
@@ -909,11 +1037,11 @@ export default function DashboardPage() {
             </div>
 
             {(selectedSku.is_low_margin || selectedSku.is_deadstock) && (
-              <div className="flex items-center justify-between gap-3 rounded-[12px] bg-amber-bg/70 border border-amber-warn/35 px-4 py-3 text-xs text-amber-text">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-amber-bg/70 border border-amber-warn/35 px-4 py-3 text-xs text-amber-text">
                 <div className="flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>
-                    SKU ini melanggar guardrail toko. Jalankan babari Agent untuk menyusun solusi aman.
+                    Produk ini perlu perhatian. Minta AI menyusun saran perbaikan harga atau paket promo.
                   </span>
                 </div>
                 <TactileButton
@@ -923,7 +1051,7 @@ export default function DashboardPage() {
                   className="px-4 py-2 text-xs shrink-0"
                 >
                   <Activity className="w-3.5 h-3.5 text-white" aria-hidden="true" />
-                  <span>{runningAgent ? 'Memproses...' : 'Jalankan Agent'}</span>
+                  <span>{runningAgent ? 'Menganalisis...' : 'Cari Solusi AI'}</span>
                 </TactileButton>
               </div>
             )}

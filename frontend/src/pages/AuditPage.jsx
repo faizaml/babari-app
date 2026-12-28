@@ -74,7 +74,7 @@ export default function AuditPage() {
   }
   const sentTelegramText =
     parsedWebhook?.response?.result?.text ||
-    'Belum ada pesan RFQ Telegram terkirim pada sesi ini.';
+    'Belum ada pesan nego supplier terkirim pada sesi ini.';
 
   const approvedRate =
     data.total > 0
@@ -99,7 +99,7 @@ export default function AuditPage() {
             <div className="flex items-center gap-1 p-1 rounded-full bg-white border border-light-outline-variant">
               {[
                 { key: 'ALL', label: 'Semua Aksi' },
-                { key: 'EXECUTED', label: 'Executed' },
+                { key: 'EXECUTED', label: 'Selesai' },
                 { key: 'REJECTED', label: 'Rejected' },
               ].map((tab) => (
                 <button

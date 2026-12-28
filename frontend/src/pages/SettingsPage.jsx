@@ -1,9 +1,13 @@
 import React, { useEffect, useId, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
+  ArrowRight,
   CheckCircle2,
+  FileSpreadsheet,
   KeyRound,
   Loader2,
   ShieldCheck,
+  Smartphone,
   Store,
   UserCircle2,
 } from 'lucide-react';
@@ -406,6 +410,49 @@ export default function SettingsPage() {
             </form>
           </BentoCard>
         </div>
+
+        {/* Alat Tambahan (dipindahkan dari sidebar agar navigasi utama ringkas) */}
+        <section className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Link
+            to="/onboarding"
+            className="babari-bento rounded-[20px] p-5 flex items-center justify-between gap-4 hover:border-[#9CA3AF] transition-colors"
+          >
+            <div className="flex items-center gap-3.5">
+              <span className="w-10 h-10 rounded-[12px] bg-[#ECEFF3] text-[#12151C] flex items-center justify-center shrink-0">
+                <FileSpreadsheet className="w-5 h-5" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="text-sm font-bold text-[#12151C]">
+                  Import Data &amp; Setup Awal
+                </h2>
+                <p className="text-xs text-light-outline mt-0.5">
+                  Upload file Excel/CSV atau tempel chat nota WA supplier.
+                </p>
+              </div>
+            </div>
+            <ArrowRight className="w-4 h-4 text-[#525866] shrink-0" aria-hidden="true" />
+          </Link>
+
+          <Link
+            to="/mobile"
+            className="babari-bento rounded-[20px] p-5 flex items-center justify-between gap-4 hover:border-[#9CA3AF] transition-colors"
+          >
+            <div className="flex items-center gap-3.5">
+              <span className="w-10 h-10 rounded-[12px] bg-[#ECEFF3] text-[#12151C] flex items-center justify-center shrink-0">
+                <Smartphone className="w-5 h-5" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="text-sm font-bold text-[#12151C]">
+                  Tampilan Persetujuan HP (PWA)
+                </h2>
+                <p className="text-xs text-light-outline mt-0.5">
+                  Buka tampilan ringkas 1-tap Setuju / Tolak khusus layar HP.
+                </p>
+              </div>
+            </div>
+            <ArrowRight className="w-4 h-4 text-[#525866] shrink-0" aria-hidden="true" />
+          </Link>
+        </section>
       </div>
     </AppShell>
   );
