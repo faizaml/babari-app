@@ -86,6 +86,14 @@ export function AuthProvider({ children }) {
     return updated;
   }, []);
 
+  const updateProfile = useCallback(async (payload) => {
+    const res = await authApi.updateProfile(payload);
+    setStoredAuth(res.access_token, res.user);
+    setToken(res.access_token);
+    setUser(res.user);
+    return res.user;
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -98,6 +106,7 @@ export function AuthProvider({ children }) {
         logout,
         refreshMe,
         updateGuardrails,
+        updateProfile,
       }}
     >
       {children}

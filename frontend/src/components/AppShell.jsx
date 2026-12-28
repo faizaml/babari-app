@@ -33,7 +33,8 @@ const PRIMARY_NAV_ITEMS = [
 ];
 
 const SECONDARY_NAV_ITEMS = [
-  { to: '/onboarding', label: 'Setup & Guardrail', icon: Settings },
+  { to: '/settings', label: 'Profil & Akun', icon: Settings },
+  { to: '/onboarding', label: 'Setup & Import', icon: Plus },
   { to: '/mobile', label: 'Mobile PWA', icon: Smartphone },
 ];
 
@@ -373,8 +374,8 @@ export default function AppShell({
               </button>
 
               <Link
-                to="/onboarding"
-                title={`${user?.store_name || 'Kopi Senja'} — Profil & Guardrail`}
+                to="/settings"
+                title={`${user?.store_name || 'Kopi Senja'} — Profil & Keamanan Akun`}
                 className="w-10 h-10 rounded-full bg-gradient-to-br from-[#374151] to-[#11141B] text-white border-2 border-white shadow-sm flex items-center justify-center text-xs font-bold"
               >
                 {initials}

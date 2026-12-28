@@ -16,6 +16,7 @@ import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import MobilePage from './pages/MobilePage';
 import OnboardingPage from './pages/OnboardingPage';
+import SettingsPage from './pages/SettingsPage';
 import StorefrontPage from './pages/StorefrontPage';
 import TracePage from './pages/TracePage';
 
@@ -23,6 +24,7 @@ const ROUTE_TITLES = {
   '/welcome': 'babari — Autonomous Profit & Cashflow Agent',
   '/login': 'Masuk | babari',
   '/onboarding': 'Setup Toko & Data | babari',
+  '/settings': 'Profil & Keamanan | babari',
   '/': 'Command Center | babari',
   '/trace': 'Live Agent Trace | babari',
   '/approvals': 'Approval Gate | babari',
@@ -119,6 +121,14 @@ export default function App() {
                 element={
                   <ProtectedRoute allowEmptySkus>
                     <OnboardingPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/settings"
+                element={
+                  <ProtectedRoute allowEmptySkus>
+                    <SettingsPage />
                   </ProtectedRoute>
                 }
               />

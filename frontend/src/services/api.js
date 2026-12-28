@@ -33,7 +33,12 @@ export function clearStoredAuth() {
 }
 
 function handleUnauthorizedResponse(statusCode, path = '') {
-  if (statusCode === 401 && !path.startsWith('/api/auth/login')) {
+  const skipLogout =
+    path.startsWith('/api/auth/login') ||
+    path.startsWith('/api/auth/change-password') ||
+    path.startsWith('/api/auth/reset-password') ||
+    path.startsWith('/api/auth/forgot-password');
+  if (statusCode === 401 && !skipLogout) {
     const hadToken = Boolean(getStoredToken());
     clearStoredAuth();
     if (hadToken) {
@@ -88,6 +93,14 @@ export const authApi = {
   me: () => request('/api/auth/me'),
   updateGuardrails: (payload) =>
     request('/api/auth/guardrails', { method: 'PATCH', body: payload }),
+  updateProfile: (payload) =>
+    request('/api/auth/profile', { method: 'PATCH', body: payload }),
+  changePassword: (payload) =>
+    request('/api/auth/change-password', { method: 'POST', body: payload }),
+  forgotPassword: (email) =>
+    request('/api/auth/forgot-password', { method: 'POST', body: { email } }),
+  resetPassword: (payload) =>
+    request('/api/auth/reset-password', { method: 'POST', body: payload }),
 };
 
 export const dashboardApi = {

@@ -42,6 +42,16 @@ class Settings:
     jwt_expire_minutes: int
     database_url: str
     cors_origins: tuple[str, ...]
+    allow_dev_reset_token: bool = True
+
+
+def _parse_bool(raw: str, default: bool = False) -> bool:
+    val = raw.strip().lower()
+    if val in {"1", "true", "yes", "on"}:
+        return True
+    if val in {"0", "false", "no", "off"}:
+        return False
+    return default
 
 
 settings = Settings(
@@ -56,4 +66,5 @@ settings = Settings(
         "http://localhost:5173",
         "http://127.0.0.1:5173",
     ),
+    allow_dev_reset_token=_parse_bool(os.getenv("ALLOW_DEV_RESET_TOKEN", "true"), True),
 )

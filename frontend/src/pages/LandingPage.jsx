@@ -19,8 +19,10 @@ import {
 } from 'lucide-react';
 import BabariLogo from '../components/BabariLogo';
 import BabariLogo3D from '../components/BabariLogo3D';
+import ForgotPasswordModal from '../components/ForgotPasswordModal';
 import Landing3DStage from '../components/Landing3DStage';
 import { NavPillIndicator, TactileButton, useToast } from '../components/MotionPrimitives';
+import PasswordStrengthBar from '../components/PasswordStrengthBar';
 import { useAuth } from '../context/AuthContext';
 
 const PILLARS = [
@@ -84,11 +86,14 @@ export default function LandingPage() {
   const storeId = useId();
   const emailId = useId();
   const passId = useId();
+  const confirmPassId = useId();
   const [mode, setMode] = useState('masuk');
   const [storeName, setStoreName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -154,9 +159,19 @@ export default function LandingPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
-    if (mode === 'daftar' && !storeName.trim()) {
-      setErrorMsg('Nama toko wajib diisi.');
-      return;
+    if (mode === 'daftar') {
+      if (!storeName.trim()) {
+        setErrorMsg('Nama toko wajib diisi.');
+        return;
+      }
+      if (password.length < 6) {
+        setErrorMsg('Password minimal 6 karakter.');
+        return;
+      }
+      if (password !== confirmPassword) {
+        setErrorMsg('Konfirmasi password tidak cocok.');
+        return;
+      }
     }
     setSubmitting(true);
     try {
@@ -699,7 +714,7 @@ export default function LandingPage() {
                   </TactileButton>
                 </div>
               ) : (
-                <div className="babari-shell rounded-[26px] p-6 sm:p-9 lg:h-[632px] flex flex-col overflow-hidden">
+                <div className="babari-shell rounded-[26px] p-6 sm:p-9 lg:h-[676px] flex flex-col overflow-hidden">
                   {/* Fixed Segmented Toggle */}
                   <div
                     className="p-1 rounded-full bg-[#F3F4F6] border border-[#E6E8EC] grid grid-cols-2 gap-1 shrink-0"
@@ -713,6 +728,7 @@ export default function LandingPage() {
                       onClick={() => {
                         setMode('masuk');
                         setErrorMsg('');
+                        setConfirmPassword('');
                       }}
                       className={`relative h-10 px-4 rounded-full text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center whitespace-nowrap ${
                         mode === 'masuk'
@@ -731,6 +747,7 @@ export default function LandingPage() {
                       onClick={() => {
                         setMode('daftar');
                         setErrorMsg('');
+                        setConfirmPassword('');
                       }}
                       className={`relative h-10 px-4 rounded-full text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center whitespace-nowrap ${
                         mode === 'daftar'
@@ -756,7 +773,7 @@ export default function LandingPage() {
                   </div>
 
                   <form className="flex flex-col flex-1 mt-2" onSubmit={handleSubmit}>
-                    <div className="min-h-[18px] mb-1.5">
+                    <div className="min-h-[24px] mb-1">
                       <AnimatePresence mode="wait">
                         {errorMsg && (
                           <motion.div
@@ -792,9 +809,20 @@ export default function LandingPage() {
                       </div>
 
                       <div className="flex flex-col gap-1">
-                        <label htmlFor={passId} className="text-xs font-semibold text-[#12151C]">
-                          Password
-                        </label>
+                        <div className="flex items-center justify-between gap-2">
+                          <label htmlFor={passId} className="text-xs font-semibold text-[#12151C]">
+                            Password
+                          </label>
+                          {mode === 'masuk' && (
+                            <button
+                              type="button"
+                              onClick={() => setForgotOpen(true)}
+                              className="text-[11px] font-semibold text-[#525866] hover:text-[#12151C] hover:underline cursor-pointer"
+                            >
+                              Lupa password?
+                            </button>
+                          )}
+                        </div>
                         <div className="relative">
                           <input
                             id={passId}
@@ -823,29 +851,54 @@ export default function LandingPage() {
                         </div>
                       </div>
 
-                      <div className="min-h-[68px]">
+                      <div className="min-h-[96px]">
                         <AnimatePresence mode="wait">
                           {mode === 'daftar' && (
                             <motion.div
-                              key="landing-store-field"
+                              key="landing-register-extras"
                               initial={{ opacity: 0, y: 6 }}
                               animate={{ opacity: 1, y: 0 }}
                               exit={{ opacity: 0, y: -4 }}
                               transition={{ duration: 0.16 }}
-                              className="flex flex-col gap-1"
+                              className="flex flex-col gap-2"
                             >
-                              <label htmlFor={storeId} className="text-xs font-semibold text-[#12151C]">
-                                Nama Toko
-                              </label>
-                              <input
-                                id={storeId}
-                                type="text"
-                                required
-                                placeholder="Contoh: Kopi Senja Roastery"
-                                value={storeName}
-                                onChange={(e) => setStoreName(e.target.value)}
-                                className="w-full h-[44px] rounded-[12px] border border-[#E2E6EC] bg-white px-4 text-sm text-[#12151C] placeholder:text-light-outline"
-                              />
+                              <PasswordStrengthBar password={password} />
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <div className="flex flex-col gap-1">
+                                  <label htmlFor={storeId} className="text-xs font-semibold text-[#12151C]">
+                                    Nama Toko
+                                  </label>
+                                  <input
+                                    id={storeId}
+                                    type="text"
+                                    required
+                                    placeholder="Kopi Senja"
+                                    value={storeName}
+                                    onChange={(e) => setStoreName(e.target.value)}
+                                    className="w-full h-[44px] rounded-[12px] border border-[#E2E6EC] bg-white px-3.5 text-sm text-[#12151C] placeholder:text-light-outline"
+                                  />
+                                </div>
+                                <div className="flex flex-col gap-1">
+                                  <label htmlFor={confirmPassId} className="text-xs font-semibold text-[#12151C]">
+                                    Ulangi Password
+                                  </label>
+                                  <input
+                                    id={confirmPassId}
+                                    type={showPassword ? 'text' : 'password'}
+                                    required
+                                    minLength={6}
+                                    autoComplete="new-password"
+                                    placeholder="Konfirmasi"
+                                    value={confirmPassword}
+                                    onChange={(e) => setConfirmPassword(e.target.value)}
+                                    className={`w-full h-[44px] rounded-[12px] border bg-white px-3.5 text-sm text-[#12151C] placeholder:text-light-outline ${
+                                      confirmPassword && confirmPassword !== password
+                                        ? 'border-coral-danger'
+                                        : 'border-[#E2E6EC]'
+                                    }`}
+                                  />
+                                </div>
+                              </div>
                             </motion.div>
                           )}
                         </AnimatePresence>
@@ -923,6 +976,16 @@ export default function LandingPage() {
           </div>
         </div>
       </footer>
+      <ForgotPasswordModal
+        open={forgotOpen}
+        onClose={() => setForgotOpen(false)}
+        initialEmail={email}
+        onResetSuccess={(resetEmail) => {
+          setEmail(resetEmail);
+          setPassword('');
+          setMode('masuk');
+        }}
+      />
     </div>
   );
 }

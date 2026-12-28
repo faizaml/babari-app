@@ -5,7 +5,14 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+
+def _strip_required(value: str, label: str) -> str:
+    cleaned = value.strip()
+    if not cleaned:
+        raise ValueError(f"{label} tidak boleh kosong.")
+    return cleaned
 
 
 class RegisterRequest(BaseModel):
@@ -16,6 +23,23 @@ class RegisterRequest(BaseModel):
     name: str | None = Field(default=None, max_length=120)
     min_margin_pct: float = Field(default=15.0, ge=0.0, le=95.0)
     deadstock_days: int = Field(default=20, ge=1, le=365)
+
+    @field_validator("store_name")
+    @classmethod
+    def validate_store_name(cls, v: str) -> str:
+        return _strip_required(v, "Nama toko")
+
+    @field_validator("business_type")
+    @classmethod
+    def validate_business_type(cls, v: str) -> str:
+        return _strip_required(v, "Jenis usaha")
+
+    @field_validator("password")
+    @classmethod
+    def validate_password_not_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Password tidak boleh hanya berisi spasi.")
+        return v
 
 
 class LoginRequest(BaseModel):
@@ -28,6 +52,74 @@ class GuardrailUpdateRequest(BaseModel):
     business_type: str | None = Field(default=None, min_length=1, max_length=80)
     min_margin_pct: float = Field(ge=0.0, le=95.0)
     deadstock_days: int = Field(ge=1, le=365)
+
+
+class ProfileUpdateRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    email: EmailStr | None = None
+    store_name: str | None = Field(default=None, min_length=1, max_length=160)
+    business_type: str | None = Field(default=None, min_length=1, max_length=80)
+    min_margin_pct: float | None = Field(default=None, ge=0.0, le=95.0)
+    deadstock_days: int | None = Field(default=None, ge=1, le=365)
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, v: str | None) -> str | None:
+        return _strip_required(v, "Nama pemilik") if v is not None else None
+
+    @field_validator("store_name")
+    @classmethod
+    def validate_store(cls, v: str | None) -> str | None:
+        return _strip_required(v, "Nama toko") if v is not None else None
+
+    @field_validator("business_type")
+    @classmethod
+    def validate_btype(cls, v: str | None) -> str | None:
+        return _strip_required(v, "Jenis usaha") if v is not None else None
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=6, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_pw(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Password baru tidak boleh hanya berisi spasi.")
+        return v
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ForgotPasswordResponse(BaseModel):
+    message: str
+    expires_in_minutes: int = 15
+    dev_reset_code: str | None = None
+
+
+class ResetPasswordRequest(BaseModel):
+    email: EmailStr
+    reset_code: str = Field(min_length=4, max_length=32)
+    new_password: str = Field(min_length=6, max_length=128)
+
+    @field_validator("reset_code")
+    @classmethod
+    def validate_code(cls, v: str) -> str:
+        return _strip_required(v, "Kode reset").upper()
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_pw(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("Password baru tidak boleh hanya berisi spasi.")
+        return v
+
+
+class SimpleMessageResponse(BaseModel):
+    message: str
 
 
 class UserResponse(BaseModel):

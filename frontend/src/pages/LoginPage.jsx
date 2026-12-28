@@ -1,10 +1,12 @@
 import React, { useId, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Eye, EyeOff, Loader2, Sparkles, TrendingUp } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Loader2, Sparkles, TrendingUp } from 'lucide-react';
 import BabariLogo from '../components/BabariLogo';
+import ForgotPasswordModal from '../components/ForgotPasswordModal';
 import Login3DCanvas from '../components/Login3DCanvas';
 import { NavPillIndicator, TactileButton, useToast } from '../components/MotionPrimitives';
+import PasswordStrengthBar from '../components/PasswordStrengthBar';
 import { useAuth } from '../context/AuthContext';
 
 export default function LoginPage() {
@@ -15,13 +17,16 @@ export default function LoginPage() {
   const storeId = useId();
   const emailId = useId();
   const passId = useId();
+  const confirmPassId = useId();
   const errId = useId();
 
   const [mode, setMode] = useState('masuk'); // 'masuk' | 'daftar'
   const [storeName, setStoreName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -34,12 +39,28 @@ export default function LoginPage() {
     }
   };
 
+  const switchMode = (next) => {
+    setMode(next);
+    setErrorMsg('');
+    setConfirmPassword('');
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
-    if (mode === 'daftar' && !storeName.trim()) {
-      setErrorMsg('Nama toko wajib diisi.');
-      return;
+    if (mode === 'daftar') {
+      if (!storeName.trim()) {
+        setErrorMsg('Nama toko wajib diisi.');
+        return;
+      }
+      if (password.length < 6) {
+        setErrorMsg('Password minimal 6 karakter.');
+        return;
+      }
+      if (password !== confirmPassword) {
+        setErrorMsg('Konfirmasi password tidak cocok.');
+        return;
+      }
     }
     setSubmitting(true);
     try {
@@ -76,13 +97,22 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen babari-ambient-bg flex items-center justify-center p-4 sm:p-8">
-      <main className="w-full max-w-[1120px] babari-shell rounded-[28px] p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch lg:h-[712px]">
+      <main className="w-full max-w-[1120px] babari-shell rounded-[28px] p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch lg:h-[742px]">
         {/* Left Obsidian Hero Panel — fixed consistent height across modes */}
         <section className="lg:col-span-5 babari-hero-card rounded-[22px] p-7 sm:p-9 flex flex-col justify-between min-h-[480px] lg:h-full text-white relative overflow-hidden">
           <Login3DCanvas />
 
-          <header className="relative z-10 pointer-events-none">
-            <BabariLogo darkHero />
+          <header className="relative z-10 flex items-start justify-between gap-2">
+            <div className="pointer-events-none">
+              <BabariLogo darkHero />
+            </div>
+            <Link
+              to="/welcome"
+              className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/18 text-[11px] font-semibold text-white/90 transition-colors whitespace-nowrap"
+            >
+              <ArrowLeft className="w-3 h-3" aria-hidden="true" />
+              <span>Beranda</span>
+            </Link>
           </header>
 
           <div className="relative z-10 pointer-events-none flex flex-col gap-6 my-auto py-6">
@@ -159,10 +189,7 @@ export default function LoginPage() {
                 type="button"
                 role="tab"
                 aria-selected={mode === 'masuk'}
-                onClick={() => {
-                  setMode('masuk');
-                  setErrorMsg('');
-                }}
+                onClick={() => switchMode('masuk')}
                 className={`relative h-10 px-4 rounded-full text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center whitespace-nowrap ${
                   mode === 'masuk'
                     ? 'text-white'
@@ -177,10 +204,7 @@ export default function LoginPage() {
                 type="button"
                 role="tab"
                 aria-selected={mode === 'daftar'}
-                onClick={() => {
-                  setMode('daftar');
-                  setErrorMsg('');
-                }}
+                onClick={() => switchMode('daftar')}
                 className={`relative h-10 px-4 rounded-full text-sm font-semibold transition-colors cursor-pointer flex items-center justify-center whitespace-nowrap ${
                   mode === 'daftar'
                     ? 'text-white'
@@ -192,8 +216,8 @@ export default function LoginPage() {
               </button>
             </div>
 
-            {/* Fixed-height Heading & Subtitle block so inputs never shift */}
-            <div className="mt-6 min-h-[76px] shrink-0">
+            {/* Fixed-height Heading & Subtitle block */}
+            <div className="mt-5 min-h-[70px] shrink-0">
               <h2 className="text-2xl font-bold text-midnight-navy leading-tight">
                 {mode === 'daftar'
                   ? 'Buat Command Center Toko'
@@ -207,9 +231,9 @@ export default function LoginPage() {
             </div>
 
             {/* Form area occupies consistent flex space */}
-            <form className="flex flex-col flex-1 mt-3" onSubmit={handleSubmit}>
-              {/* Alert slot with zero layout jump on desktop */}
-              <div className="min-h-[20px] mb-2">
+            <form className="flex flex-col flex-1 mt-2" onSubmit={handleSubmit}>
+              {/* Alert slot with zero layout jump */}
+              <div className="min-h-[28px] mb-1">
                 <AnimatePresence mode="wait">
                   {errorMsg && (
                     <motion.div
@@ -220,7 +244,7 @@ export default function LoginPage() {
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -4 }}
                       transition={{ duration: 0.16 }}
-                      className="rounded-[12px] bg-coral-bg border border-coral-danger/35 px-3.5 py-2 text-xs font-medium text-coral-text"
+                      className="rounded-[10px] bg-coral-bg border border-coral-danger/35 px-3.5 py-1.5 text-xs font-medium text-coral-text"
                     >
                       {errorMsg}
                     </motion.div>
@@ -228,8 +252,7 @@ export default function LoginPage() {
                 </AnimatePresence>
               </div>
 
-              {/* Fields container with consistent vertical slot for Nama Toko */}
-              <div className="flex flex-col gap-3.5">
+              <div className="flex flex-col gap-3">
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor={emailId} className="text-xs font-semibold text-midnight-navy">
                     Email
@@ -246,14 +269,25 @@ export default function LoginPage() {
                     placeholder="pemilik@kopisenja.id"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full h-[46px] rounded-[12px] border border-[#E2E6EC] bg-[#FAFBFD] px-4 text-sm text-midnight-navy placeholder:text-light-outline focus:bg-white transition-colors"
+                    className="w-full h-[44px] rounded-[12px] border border-[#E2E6EC] bg-[#FAFBFD] px-4 text-sm text-midnight-navy placeholder:text-light-outline focus:bg-white transition-colors"
                   />
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor={passId} className="text-xs font-semibold text-midnight-navy">
-                    Password
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor={passId} className="text-xs font-semibold text-midnight-navy">
+                      Password
+                    </label>
+                    {mode === 'masuk' && (
+                      <button
+                        type="button"
+                        onClick={() => setForgotOpen(true)}
+                        className="text-[11px] font-semibold text-[#525866] hover:text-[#12151C] hover:underline cursor-pointer"
+                      >
+                        Lupa password?
+                      </button>
+                    )}
+                  </div>
                   <div className="relative">
                     <input
                       id={passId}
@@ -265,7 +299,7 @@ export default function LoginPage() {
                       placeholder="••••••••••••"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="w-full h-[46px] rounded-[12px] border border-[#E2E6EC] bg-[#FAFBFD] pl-4 pr-11 text-sm text-midnight-navy placeholder:text-light-outline focus:bg-white transition-colors"
+                      className="w-full h-[44px] rounded-[12px] border border-[#E2E6EC] bg-[#FAFBFD] pl-4 pr-11 text-sm text-midnight-navy placeholder:text-light-outline focus:bg-white transition-colors"
                     />
                     <button
                       type="button"
@@ -283,39 +317,66 @@ export default function LoginPage() {
                   </div>
                 </div>
 
-                {/* Reserved slot for Nama Toko in Daftar mode so Email & Password stay anchored */}
-                <div className="min-h-[72px]">
+                {/* Reserved consistent slot for Register extras so Email & Password stay anchored */}
+                <div className="min-h-[100px]">
                   <AnimatePresence mode="wait">
                     {mode === 'daftar' && (
                       <motion.div
-                        key="store-name-field"
+                        key="register-extras"
                         initial={{ opacity: 0, y: 6 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -4 }}
                         transition={{ duration: 0.18 }}
-                        className="flex flex-col gap-1.5"
+                        className="flex flex-col gap-2"
                       >
-                        <label htmlFor={storeId} className="text-xs font-semibold text-midnight-navy">
-                          Nama Toko
-                        </label>
-                        <input
-                          id={storeId}
-                          name="store_name"
-                          type="text"
-                          required
-                          placeholder="Contoh: Kopi Senja Roastery"
-                          value={storeName}
-                          onChange={(e) => setStoreName(e.target.value)}
-                          className="w-full h-[46px] rounded-[12px] border border-[#E2E6EC] bg-[#FAFBFD] px-4 text-sm text-midnight-navy placeholder:text-light-outline focus:bg-white transition-colors"
-                        />
+                        <PasswordStrengthBar password={password} />
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div className="flex flex-col gap-1">
+                            <label htmlFor={storeId} className="text-xs font-semibold text-midnight-navy">
+                              Nama Toko
+                            </label>
+                            <input
+                              id={storeId}
+                              name="store_name"
+                              type="text"
+                              required
+                              placeholder="Kopi Senja"
+                              value={storeName}
+                              onChange={(e) => setStoreName(e.target.value)}
+                              className="w-full h-[44px] rounded-[12px] border border-[#E2E6EC] bg-[#FAFBFD] px-3.5 text-sm text-midnight-navy placeholder:text-light-outline focus:bg-white transition-colors"
+                            />
+                          </div>
+
+                          <div className="flex flex-col gap-1">
+                            <label htmlFor={confirmPassId} className="text-xs font-semibold text-midnight-navy">
+                              Ulangi Password
+                            </label>
+                            <input
+                              id={confirmPassId}
+                              name="confirm_password"
+                              type={showPassword ? 'text' : 'password'}
+                              required
+                              minLength={6}
+                              autoComplete="new-password"
+                              placeholder="Konfirmasi"
+                              value={confirmPassword}
+                              onChange={(e) => setConfirmPassword(e.target.value)}
+                              className={`w-full h-[44px] rounded-[12px] border bg-[#FAFBFD] px-3.5 text-sm text-midnight-navy placeholder:text-light-outline focus:bg-white transition-colors ${
+                                confirmPassword && confirmPassword !== password
+                                  ? 'border-coral-danger'
+                                  : 'border-[#E2E6EC]'
+                              }`}
+                            />
+                          </div>
+                        </div>
                       </motion.div>
                     )}
                   </AnimatePresence>
                 </div>
               </div>
 
-              {/* Action buttons pinned identically at bottom of right panel */}
-              <div className="mt-auto pt-4 flex flex-col gap-3.5">
+              {/* Action buttons pinned identically at bottom */}
+              <div className="mt-auto pt-3 flex flex-col gap-3">
                 <TactileButton
                   type="submit"
                   disabled={submitting || demoLoading}
@@ -356,6 +417,17 @@ export default function LoginPage() {
           </div>
         </section>
       </main>
+
+      <ForgotPasswordModal
+        open={forgotOpen}
+        onClose={() => setForgotOpen(false)}
+        initialEmail={email}
+        onResetSuccess={(resetEmail) => {
+          setEmail(resetEmail);
+          setPassword('');
+          setMode('masuk');
+        }}
+      />
     </div>
   );
 }
