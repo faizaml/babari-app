@@ -19,7 +19,7 @@ export default function BabariLogo3D({
   const [imgFailed, setImgFailed] = useState(false);
 
   const isDark = variant === 'dark';
-  const markSrc = isDark ? '/babari-icon.png' : '/babari-mark.png';
+  const markSrc = '/babari-mark.png';
 
   useEffect(() => {
     const onMove = (e) => {
@@ -201,7 +201,7 @@ export default function BabariLogo3D({
                   alt=""
                   onError={() => setImgFailed(true)}
                   className={`w-[72%] h-[72%] object-contain ${
-                    isDark ? 'rounded-[22%]' : ''
+                    isDark ? 'brightness-0 invert' : ''
                   }`}
                   draggable={false}
                 />

@@ -343,7 +343,7 @@ export default function DashboardPage() {
           aria-label="Fokus hari ini"
           className={`rounded-[20px] border p-5 flex flex-wrap items-center justify-between gap-4 ${
             lowCount > 0 || deadCount > 0
-              ? 'bg-white border-[#DDE1E7] shadow-xs'
+              ? 'bg-white/60 border-white/80 backdrop-blur-md shadow-[0_6px_20px_-8px_rgba(15,20,28,0.10),inset_0_1px_0_rgba(255,255,255,0.92)]'
               : 'bg-emerald-bg/70 border-emerald-safe/30'
           }`}
         >
@@ -905,7 +905,7 @@ export default function DashboardPage() {
             tabIndex={0}
             role="region"
             aria-labelledby={tableHeadingId}
-            className="w-full overflow-x-auto rounded-[14px] border border-[#E6E8EC] bg-white"
+            className="w-full overflow-x-auto rounded-[16px] border border-white/70 bg-white/45 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]"
           >
             <table className="w-full text-left border-collapse">
               <caption className="visually-hidden">

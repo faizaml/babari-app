@@ -44,6 +44,11 @@
   color-scheme: light;
 }
 
+html,
+body {
+  overflow-x: clip;
+}
+
 .babari-ambient-bg {
   background-color: #E5E8EC;
   background-image:
@@ -54,57 +59,132 @@
 }
 
 .babari-shell {
-  background: linear-gradient(
-    130deg,
-    rgba(255, 255, 255, 0.90) 0%,
-    rgba(238, 241, 246, 0.86) 32%,
-    rgba(225, 230, 238, 0.84) 64%,
-    rgba(250, 251, 253, 0.90) 100%
-  );
-  background-size: 240% 240%;
-  backdrop-filter: blur(20px) saturate(135%);
-  -webkit-backdrop-filter: blur(20px) saturate(135%);
-  border: 1px solid rgba(255, 255, 255, 0.92);
+  background:
+    linear-gradient(
+      125deg,
+      rgba(255, 255, 255, 0.56) 0%,
+      rgba(255, 255, 255, 0.14) 36%,
+      rgba(226, 232, 240, 0.24) 68%,
+      rgba(255, 255, 255, 0.48) 100%
+    ),
+    linear-gradient(
+      135deg,
+      rgba(248, 250, 252, 0.46) 0%,
+      rgba(226, 232, 240, 0.34) 50%,
+      rgba(241, 245, 249, 0.48) 100%
+    );
+  background-size: 220% 220%, 240% 240%;
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-top-color: rgba(255, 255, 255, 0.94);
+  border-left-color: rgba(255, 255, 255, 0.86);
   box-shadow:
-    0 24px 54px -18px rgba(15, 20, 28, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 1);
+    0 24px 56px -18px rgba(15, 20, 28, 0.18),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(148, 163, 184, 0.24),
+    inset 1px 0 0 rgba(255, 255, 255, 0.65),
+    inset 0 0 36px rgba(255, 255, 255, 0.22);
   @media (prefers-reduced-motion: no-preference) {
     animation: babariMeshSweep 14s ease-in-out infinite;
   }
 }
 
 .babari-sidebar-dark {
-  background: linear-gradient(180deg, #161A22 0%, #11141B 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background:
+    linear-gradient(
+      165deg,
+      rgba(255, 255, 255, 0.10) 0%,
+      rgba(255, 255, 255, 0.02) 38%,
+      rgba(148, 163, 184, 0.05) 100%
+    ),
+    linear-gradient(180deg, rgba(19, 23, 31, 0.86) 0%, rgba(12, 15, 21, 0.90) 100%);
+  backdrop-filter: blur(28px) saturate(165%);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-top-color: rgba(255, 255, 255, 0.26);
   box-shadow:
-    0 22px 48px -14px rgba(15, 20, 28, 0.34),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    0 24px 52px -14px rgba(10, 14, 22, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.32),
+    inset 0 0 28px rgba(226, 232, 240, 0.04);
 }
 
 .babari-bento {
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.92) 0%,
-    rgba(246, 248, 251, 0.86) 45%,
-    rgba(237, 240, 245, 0.84) 75%,
-    rgba(255, 255, 255, 0.92) 100%
-  );
-  background-size: 240% 240%;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(226, 230, 236, 0.92);
-  box-shadow: 0 8px 24px -10px rgba(15, 20, 28, 0.07);
+  background:
+    linear-gradient(
+      128deg,
+      rgba(255, 255, 255, 0.66) 0%,
+      rgba(255, 255, 255, 0.20) 38%,
+      rgba(226, 232, 240, 0.18) 68%,
+      rgba(255, 255, 255, 0.54) 100%
+    ),
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.50) 0%,
+      rgba(241, 245, 249, 0.36) 52%,
+      rgba(232, 237, 244, 0.44) 100%
+    );
+  background-size: 220% 220%, 240% 240%;
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-top-color: rgba(255, 255, 255, 0.96);
+  border-left-color: rgba(255, 255, 255, 0.86);
+  border-bottom-color: rgba(148, 163, 184, 0.28);
+  box-shadow:
+    0 10px 30px -12px rgba(15, 20, 28, 0.12),
+    0 2px 6px -2px rgba(15, 20, 28, 0.05),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1px 0 rgba(148, 163, 184, 0.18),
+    inset 1px 0 0 rgba(255, 255, 255, 0.62),
+    inset 0 0 22px rgba(255, 255, 255, 0.24);
+  transition: box-shadow 0.28s ease, border-color 0.28s ease, background-color 0.28s ease;
   @media (prefers-reduced-motion: no-preference) {
-    animation: babariMeshSweep 11s ease-in-out infinite;
+    animation: babariMeshSweep 13s ease-in-out infinite;
   }
 }
 
+.babari-bento:hover {
+  border-color: rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 16px 38px -12px rgba(15, 20, 28, 0.16),
+    0 4px 12px -4px rgba(15, 20, 28, 0.06),
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(148, 163, 184, 0.24),
+    inset 1px 0 0 rgba(255, 255, 255, 0.78),
+    inset 0 0 28px rgba(255, 255, 255, 0.34);
+}
+
 .babari-hero-card {
-  background: linear-gradient(135deg, #0E1117 0%, #1C222D 45%, #374050 75%, #161B24 100%);
-  background-size: 220% 220%;
+  background:
+    linear-gradient(
+      128deg,
+      rgba(255, 255, 255, 0.16) 0%,
+      rgba(255, 255, 255, 0.03) 36%,
+      rgba(203, 213, 225, 0.06) 72%,
+      rgba(255, 255, 255, 0.11) 100%
+    ),
+    linear-gradient(
+      135deg,
+      rgba(14, 17, 23, 0.80) 0%,
+      rgba(28, 34, 45, 0.74) 45%,
+      rgba(55, 64, 80, 0.68) 75%,
+      rgba(18, 23, 32, 0.82) 100%
+    );
+  background-size: 200% 200%, 220% 220%;
+  backdrop-filter: blur(26px) saturate(165%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  border-top-color: rgba(255, 255, 255, 0.36);
+  border-left-color: rgba(255, 255, 255, 0.26);
   position: relative;
   overflow: hidden;
-  box-shadow: 0 18px 36px -14px rgba(17, 20, 27, 0.42);
+  box-shadow:
+    0 20px 44px -14px rgba(12, 16, 24, 0.42),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.30),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.30),
+    inset 0 0 32px rgba(226, 232, 240, 0.06);
   @media (prefers-reduced-motion: no-preference) {
     animation: babariMeshSweep 12s ease-in-out infinite;
   }
@@ -117,8 +197,68 @@
   right: -18%;
   width: 260px;
   height: 260px;
-  background: radial-gradient(circle, rgba(226, 232, 240, 0.24) 0%, transparent 68%);
+  background: radial-gradient(circle, rgba(226, 232, 240, 0.26) 0%, transparent 68%);
   pointer-events: none;
+}
+
+/* Smoked Obsidian Liquid Glass for dark /welcome cards */
+.babari-glass-dark {
+  background:
+    linear-gradient(
+      130deg,
+      rgba(255, 255, 255, 0.14) 0%,
+      rgba(255, 255, 255, 0.03) 40%,
+      rgba(148, 163, 184, 0.05) 72%,
+      rgba(255, 255, 255, 0.10) 100%
+    ),
+    rgba(13, 17, 25, 0.46);
+  backdrop-filter: blur(26px) saturate(170%);
+  -webkit-backdrop-filter: blur(26px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-top-color: rgba(255, 255, 255, 0.36);
+  border-left-color: rgba(255, 255, 255, 0.24);
+  box-shadow:
+    0 22px 48px -18px rgba(0, 0, 0, 0.56),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 0 28px rgba(255, 255, 255, 0.04);
+  transition: border-color 0.28s ease, box-shadow 0.28s ease;
+}
+
+.babari-glass-dark:hover {
+  border-color: rgba(255, 255, 255, 0.30);
+  box-shadow:
+    0 26px 56px -18px rgba(0, 0, 0, 0.62),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 0 34px rgba(255, 255, 255, 0.08);
+}
+
+/* Pearl Liquid Glass for high-contrast light cards sitting on dark /welcome canvas */
+.babari-glass-pearl {
+  background:
+    linear-gradient(
+      128deg,
+      rgba(255, 255, 255, 0.86) 0%,
+      rgba(241, 245, 249, 0.64) 38%,
+      rgba(226, 232, 240, 0.58) 68%,
+      rgba(255, 255, 255, 0.80) 100%
+    );
+  background-size: 220% 220%;
+  backdrop-filter: blur(30px) saturate(190%);
+  -webkit-backdrop-filter: blur(30px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  border-top-color: rgba(255, 255, 255, 0.98);
+  border-left-color: rgba(255, 255, 255, 0.88);
+  box-shadow:
+    0 28px 64px -16px rgba(0, 0, 0, 0.52),
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 -1px 0 rgba(148, 163, 184, 0.28),
+    inset 1px 0 0 rgba(255, 255, 255, 0.72),
+    inset 0 0 40px rgba(255, 255, 255, 0.30);
+  @media (prefers-reduced-motion: no-preference) {
+    animation: babariMeshSweep 14s ease-in-out infinite;
+  }
 }
 
 .babari-obsidian-code {

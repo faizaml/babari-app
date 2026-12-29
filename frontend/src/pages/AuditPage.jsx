@@ -530,7 +530,7 @@ export default function AuditPage() {
                       duration: 0.25,
                       delay: Math.min(index * 0.035, 0.28),
                     }}
-                    className="rounded-[16px] border border-[#E6E8EC] bg-white hover:border-[#B8C0CC] hover:shadow-xs transition-all overflow-hidden"
+                    className="rounded-[18px] border border-white/72 bg-white/48 backdrop-blur-lg shadow-[0_6px_20px_-10px_rgba(15,20,28,0.10),inset_0_1px_0_rgba(255,255,255,0.92)] hover:bg-white/62 hover:border-white/95 transition-all overflow-hidden"
                   >
                     <div className="p-4 flex flex-wrap items-center justify-between gap-4">
                       {/* Left: Icon + Readable Title & Context */}

@@ -31,9 +31,7 @@ export default function BabariLogo({
   const markSizeClass = MARK_SIZE_CLASSES[size] || MARK_SIZE_CLASSES.md;
 
   const imgSrc = compact
-    ? darkHero
-      ? '/babari-icon.png'
-      : '/babari-mark.png'
+    ? '/babari-mark.png'
     : darkHero
       ? '/babari-logo-white.png'
       : '/babari-logo.png';
@@ -74,7 +72,7 @@ export default function BabariLogo({
           src={imgSrc}
           alt="babari"
           onError={() => setImgFailed(true)}
-          className={`${markSizeClass} object-contain shrink-0`}
+          className={`${markSizeClass} object-contain shrink-0 ${darkHero ? 'brightness-0 invert' : ''}`}
         />
       );
     }

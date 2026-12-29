@@ -1,5 +1,12 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import {
+  AnimatePresence,
+  motion,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from 'framer-motion';
 import { CheckCircle2, AlertCircle, Info } from 'lucide-react';
 
 export const BENTO_SPRING = {
@@ -15,7 +22,8 @@ export const NAV_SPRING = {
 };
 
 /**
- * Apple Bento card with subtle lift (y: -3), spring physics, and border highlight on hover.
+ * Apple Bento card with subtle lift (y: -4, scale: 1.006), spring physics,
+ * border highlight on hover, and butter-smooth scroll-scrubbed entry/exit.
  */
 export function BentoCard({
   children,
@@ -23,19 +31,49 @@ export function BentoCard({
   variant = 'default',
   as = 'article',
   interactive = true,
+  scrollScrub = true,
+  style,
   onClick,
   ...rest
 }) {
+  const ref = useRef(null);
+  const prefersReduced = useReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ['start 0.98', 'start 0.70'],
+  });
+  const smooth = useSpring(scrollYProgress, {
+    stiffness: 90,
+    damping: 22,
+    mass: 0.8,
+  });
+  const scrubOpacity = useTransform(smooth, [0, 1], [0.35, 1]);
+  const scrubY = useTransform(smooth, [0, 1], [22, 0]);
+  const scrubScale = useTransform(smooth, [0, 1], [0.975, 1]);
+
   const Component = motion[as] || motion.article;
   const baseClass =
     variant === 'hero'
       ? 'babari-hero-card rounded-[20px] text-white'
       : 'babari-bento rounded-[20px] transition-colors duration-150 hover:border-[#B8C0CC]';
 
+  const enableScrub = scrollScrub && !prefersReduced;
+  const mergedStyle = enableScrub
+    ? {
+        opacity: scrubOpacity,
+        y: scrubY,
+        scale: scrubScale,
+        willChange: 'transform, opacity',
+        ...style,
+      }
+    : style;
+
   return (
     <Component
-      whileHover={interactive ? { y: -3 } : undefined}
+      ref={ref}
+      whileHover={interactive ? { y: -4, scale: 1.006 } : undefined}
       transition={BENTO_SPRING}
+      style={mergedStyle}
       onClick={onClick}
       className={`${baseClass} ${className}`}
       {...rest}

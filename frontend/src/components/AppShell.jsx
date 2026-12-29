@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -50,10 +50,47 @@ export default function AppShell({
   const [runningAgent, setRunningAgent] = useState(false);
   const [agentFlash, setAgentFlash] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [utilityHidden, setUtilityHidden] = useState(false);
+  const lastScrollYRef = useRef(0);
 
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    let rafId = 0;
+
+    const handleScroll = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        const curr = window.scrollY;
+        const delta = curr - lastScrollYRef.current;
+        lastScrollYRef.current = curr;
+
+        if (curr < 90 || delta < -5) {
+          setUtilityHidden(false);
+        } else if (curr >= 90 && delta > 6) {
+          setUtilityHidden(true);
+        }
+      });
+    };
+
+    const handlePointerMove = (e) => {
+      if (e.clientY <= 64) {
+        setUtilityHidden(false);
+      }
+    };
+
+    lastScrollYRef.current = window.scrollY;
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('pointermove', handlePointerMove);
+    };
+  }, []);
 
   useEffect(() => {
     if (!mobileMenuOpen) return undefined;
@@ -284,40 +321,54 @@ export default function AppShell({
         </AnimatePresence>
 
         {/* Main Content Area with Live 3D Wireframes, Moving Gradients & Waves */}
-        <div className="relative flex-1 min-w-0 babari-shell rounded-[26px] overflow-hidden">
-          <AmbientMotionBg contained />
-          {/* Decorative sweeping monochrome waves (top-right, matching reference image) */}
-          <svg
-            viewBox="0 0 900 320"
-            preserveAspectRatio="xMaxYMin slice"
+        <div className="relative flex-1 min-w-0 babari-shell rounded-[26px] overflow-x-clip">
+          <div
             aria-hidden="true"
-            className="pointer-events-none select-none absolute top-0 right-0 w-[68%] h-[280px] opacity-85"
-            fill="none"
+            className="pointer-events-none absolute inset-0 rounded-[26px] overflow-hidden"
           >
-            <defs>
-              <linearGradient id="shellWaveA" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#E5E7EB" stopOpacity="0.18" />
-                <stop offset="60%" stopColor="#B8C0CC" stopOpacity="0.48" />
-                <stop offset="100%" stopColor="#6B7280" stopOpacity="0.42" />
-              </linearGradient>
-              <linearGradient id="shellWaveB" x1="0" y1="0" x2="0.9" y2="1">
-                <stop offset="0%" stopColor="#F3F4F6" stopOpacity="0.2" />
-                <stop offset="100%" stopColor="#9CA3AF" stopOpacity="0.52" />
-              </linearGradient>
-            </defs>
-            <path
-              d="M220 0 C 310 120, 510 40, 650 180 C 740 265, 835 230, 900 205 L 900 0 Z"
-              fill="url(#shellWaveA)"
-            />
-            <path
-              d="M460 320 C 520 140, 740 70, 900 180 L 900 320 Z"
-              fill="url(#shellWaveB)"
-              opacity="0.42"
-            />
-          </svg>
+            <AmbientMotionBg contained />
+            {/* Decorative sweeping monochrome waves (top-right, matching reference image) */}
+            <svg
+              viewBox="0 0 900 320"
+              preserveAspectRatio="xMaxYMin slice"
+              aria-hidden="true"
+              className="pointer-events-none select-none absolute top-0 right-0 w-[68%] h-[280px] opacity-85"
+              fill="none"
+            >
+              <defs>
+                <linearGradient id="shellWaveA" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#E5E7EB" stopOpacity="0.18" />
+                  <stop offset="60%" stopColor="#B8C0CC" stopOpacity="0.48" />
+                  <stop offset="100%" stopColor="#6B7280" stopOpacity="0.42" />
+                </linearGradient>
+                <linearGradient id="shellWaveB" x1="0" y1="0" x2="0.9" y2="1">
+                  <stop offset="0%" stopColor="#F3F4F6" stopOpacity="0.2" />
+                  <stop offset="100%" stopColor="#9CA3AF" stopOpacity="0.52" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M220 0 C 310 120, 510 40, 650 180 C 740 265, 835 230, 900 205 L 900 0 Z"
+                fill="url(#shellWaveA)"
+              />
+              <path
+                d="M460 320 C 520 140, 740 70, 900 180 L 900 320 Z"
+                fill="url(#shellWaveB)"
+                opacity="0.42"
+              />
+            </svg>
+          </div>
 
-          {/* Compact utility row (Search + Bell + Profile Avatar — NO duplicate navbar) */}
-          <div className="relative z-10 px-5 sm:px-7 pt-5 pb-2 flex items-center justify-between gap-4">
+          {/* Sleek sticky auto-hiding frosted-glass utility pill bar */}
+          <motion.div
+            animate={{
+              y: utilityHidden ? '-130%' : '0%',
+              opacity: utilityHidden ? 0 : 1,
+            }}
+            transition={{ type: 'spring', stiffness: 280, damping: 28, mass: 0.75 }}
+            className={`sticky top-3 z-30 mx-4 sm:mx-6 mt-3 px-3.5 py-2 rounded-full bg-white/72 backdrop-blur-xl border border-white/80 shadow-[0_10px_28px_-14px_rgba(15,20,28,0.14)] flex items-center justify-between gap-4 ${
+              utilityHidden ? 'pointer-events-none' : 'pointer-events-auto'
+            }`}
+          >
             <button
               type="button"
               onClick={() => {
@@ -327,38 +378,44 @@ export default function AppShell({
                   navigate('/?focusSearch=1');
                 }
               }}
-              className="flex items-center gap-2.5 px-4 py-2 rounded-[14px] bg-[#ECEFF3]/90 hover:bg-[#E5E8EC] border border-[#E2E6EC] text-xs text-light-outline transition-colors w-full max-w-[320px] cursor-pointer"
+              className="flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-[#ECEFF3]/85 hover:bg-[#E5E8EC] border border-[#E2E6EC] text-xs text-light-outline transition-colors w-full max-w-[300px] cursor-pointer"
             >
-              <Search className="w-4 h-4 shrink-0 text-[#6B7280]" aria-hidden="true" />
+              <Search className="w-3.5 h-3.5 shrink-0 text-[#6B7280]" aria-hidden="true" />
               <span>Cari SKU atau menu...</span>
             </button>
 
-            <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => navigate('/approvals')}
                 aria-label="Notifikasi Approval Gate"
-                className="relative w-10 h-10 rounded-full bg-white border border-[#E6E8EC] shadow-xs flex items-center justify-center text-[#374151] hover:bg-[#F3F4F6] transition-colors cursor-pointer"
+                className="relative w-8 h-8 rounded-full bg-white/90 border border-[#E6E8EC] shadow-xs flex items-center justify-center text-[#374151] hover:bg-[#F3F4F6] transition-colors cursor-pointer"
               >
-                <Bell className="w-4 h-4" aria-hidden="true" />
+                <Bell className="w-3.5 h-3.5" aria-hidden="true" />
                 {pendingCount > 0 && (
-                  <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-coral-danger babari-live-dot" />
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-coral-danger babari-live-dot" />
                 )}
               </button>
 
               <Link
                 to="/settings"
                 title={`${user?.store_name || 'Kopi Senja'} — Profil & Keamanan Akun`}
-                className="w-10 h-10 rounded-full bg-gradient-to-br from-[#374151] to-[#11141B] text-white border-2 border-white shadow-sm flex items-center justify-center text-xs font-bold"
+                className="w-8 h-8 rounded-full bg-gradient-to-br from-[#374151] to-[#11141B] text-white border border-white shadow-sm flex items-center justify-center text-[11px] font-bold"
               >
                 {initials}
               </Link>
             </div>
-          </div>
+          </motion.div>
 
-          <main className="relative z-10 px-5 sm:px-7 pb-7 pt-2">
+          <motion.main
+            key={location.pathname}
+            initial={{ opacity: 0.72, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: 'spring', stiffness: 260, damping: 28, mass: 0.7 }}
+            className="relative z-10 px-5 sm:px-7 pb-7 pt-4"
+          >
             {children}
-          </main>
+          </motion.main>
         </div>
       </div>
 
