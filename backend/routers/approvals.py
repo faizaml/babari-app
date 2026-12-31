@@ -275,8 +275,18 @@ def approve_and_execute(
         now = datetime.now(timezone.utc)
         touched_skus: dict[int, SKU] = {}
 
-        # 1. Execute storefront pricing updates in SQLite
-        price_updates = proposed.get("price_updates") or []
+        # 1. Execute storefront pricing updates in SQLite (filtered by enabled_price_skus if provided)
+        all_price_updates = proposed.get("price_updates") or []
+        if req.enabled_price_skus is not None:
+            allowed_codes = {c.strip().upper() for c in req.enabled_price_skus}
+            price_updates = [
+                item
+                for item in all_price_updates
+                if str(item.get("sku_code", "")).upper() in allowed_codes
+            ]
+        else:
+            price_updates = all_price_updates
+
         for item in price_updates:
             code = str(item.get("sku_code", "")).upper()
             sku = (
@@ -289,28 +299,102 @@ def approve_and_execute(
                 sku.updated_at = now
                 touched_skus[sku.id] = sku
 
-        # 2. Execute dead-stock bundle activation in SQLite
-        bundle_promotions = proposed.get("bundle_promotions") or []
+        # 2. Execute dead-stock bundle activation in SQLite + upsert purchasable Bundle SKU for POS Kasir
+        bundle_promotions = (proposed.get("bundle_promotions") or []) if req.apply_bundle else []
         for b in bundle_promotions:
             dead_code = str(b.get("deadstock_sku_code", "")).upper()
+            primary_code = str(b.get("primary_sku_code", "")).upper()
             dead_sku = (
                 db.query(SKU)
                 .filter(SKU.user_id == current_user.id, SKU.sku_code == dead_code)
                 .first()
             )
+            primary_sku = (
+                db.query(SKU)
+                .filter(SKU.user_id == current_user.id, SKU.sku_code == primary_code)
+                .first()
+            )
+            bundle_price_val = float(b["bundle_price"])
+
             if dead_sku is not None:
                 dead_sku.is_bundled = True
-                dead_sku.bundle_price = float(b["bundle_price"])
+                dead_sku.bundle_price = bundle_price_val
                 dead_sku.updated_at = now
                 touched_skus[dead_sku.id] = dead_sku
 
-        # 3. Send Telegram Bot RFQ webhook (graceful fallback if offline)
+            if dead_code:
+                bundle_sku_code = f"BND-{dead_code}"[:32]
+                bundle_title = str(
+                    b.get("bundle_title")
+                    or f"Paket Bundling: {b.get('primary_name', 'Menu Laris')} + {b.get('deadstock_name', dead_code)}"
+                )[:140]
+                combined_hpp = round(
+                    (float(primary_sku.hpp) if primary_sku else 0.0)
+                    + (float(dead_sku.hpp) if dead_sku else 0.0),
+                    2,
+                )
+                avg_admin = round(
+                    (
+                        (float(primary_sku.admin_fee_pct) if primary_sku else 6.0)
+                        + (float(dead_sku.admin_fee_pct) if dead_sku else 6.0)
+                    )
+                    / 2.0,
+                    2,
+                )
+                avail_stock = max(
+                    1,
+                    min(
+                        int(primary_sku.stock) if primary_sku and primary_sku.stock > 0 else 10,
+                        int(dead_sku.stock) if dead_sku and dead_sku.stock > 0 else 10,
+                    ),
+                )
+                existing_bundle_sku = (
+                    db.query(SKU)
+                    .filter(SKU.user_id == current_user.id, SKU.sku_code == bundle_sku_code)
+                    .first()
+                )
+                if existing_bundle_sku is not None:
+                    existing_bundle_sku.name = bundle_title
+                    existing_bundle_sku.hpp = combined_hpp
+                    existing_bundle_sku.selling_price = bundle_price_val
+                    existing_bundle_sku.admin_fee_pct = avg_admin
+                    existing_bundle_sku.stock = avail_stock
+                    existing_bundle_sku.days_unsold = 0
+                    existing_bundle_sku.is_bundled = True
+                    existing_bundle_sku.bundle_price = bundle_price_val
+                    existing_bundle_sku.supplier_name = "Auto-Bundle babari"
+                    existing_bundle_sku.updated_at = now
+                    touched_skus[existing_bundle_sku.id] = existing_bundle_sku
+                else:
+                    new_bundle_sku = SKU(
+                        user_id=current_user.id,
+                        sku_code=bundle_sku_code,
+                        name=bundle_title,
+                        hpp=combined_hpp,
+                        previous_hpp=None,
+                        selling_price=bundle_price_val,
+                        admin_fee_pct=avg_admin,
+                        stock=avail_stock,
+                        days_unsold=0,
+                        supplier_name="Auto-Bundle babari",
+                        is_bundled=True,
+                        bundle_price=bundle_price_val,
+                        updated_at=now,
+                    )
+                    db.add(new_bundle_sku)
+                    db.flush()
+                    touched_skus[new_bundle_sku.id] = new_bundle_sku
+
+        # 3. Send Telegram Bot RFQ webhook (only if send_rfq is toggled ON)
         rfq_text = approval.rfq_message or ""
-        telegram_result = send_rfq_message(
-            rfq_message=rfq_text,
-            store_name=current_user.store_name,
-            approval_id=approval.id,
-        )
+        if req.send_rfq and rfq_text.strip():
+            telegram_result = send_rfq_message(
+                rfq_message=rfq_text,
+                store_name=current_user.store_name,
+                approval_id=approval.id,
+            )
+        else:
+            telegram_result = {"ok": False, "skipped": True, "reason": "Dinonaktifkan pemilik"}
 
         # 4. Record audit trail entries
         created_audits: list[AuditLog] = []
@@ -347,17 +431,18 @@ def approve_and_execute(
             db.add(audit_bundle)
             created_audits.append(audit_bundle)
 
-        audit_webhook = AuditLog(
-            user_id=current_user.id,
-            tool_name="send_supplier_webhook",
-            trigger_source=f"RFQ Approval #{approval.id} — {current_user.store_name}",
-            approver_name=approver,
-            financial_impact_idr=0.0,
-            status="EXECUTED",
-            webhook_response=json.dumps(telegram_result, ensure_ascii=False),
-        )
-        db.add(audit_webhook)
-        created_audits.append(audit_webhook)
+        if req.send_rfq and rfq_text.strip():
+            audit_webhook = AuditLog(
+                user_id=current_user.id,
+                tool_name="send_supplier_webhook",
+                trigger_source=f"RFQ Approval #{approval.id} — {current_user.store_name}",
+                approver_name=approver,
+                financial_impact_idr=0.0,
+                status="EXECUTED",
+                webhook_response=json.dumps(telegram_result, ensure_ascii=False),
+            )
+            db.add(audit_webhook)
+            created_audits.append(audit_webhook)
 
         # 5. Transition state lock EXECUTING -> EXECUTED
         approval.status = "EXECUTED"

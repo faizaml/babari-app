@@ -24,16 +24,28 @@ import AmbientMotionBg from './AmbientMotionBg';
 import BabariLogo from './BabariLogo';
 import { NavPillIndicator, TactileButton, useToast } from './MotionPrimitives';
 import UpdateDataModal from './UpdateDataModal';
+import { getBusinessMeta } from '../utils/businessProfile';
 
-const PRIMARY_NAV_ITEMS = [
-  { to: '/', label: 'Beranda', icon: Home },
-  { to: '/storefront', label: 'Kasir & Menu', icon: Store },
-  { to: '/approvals', label: 'Saran AI', icon: ShieldCheck, showBadge: true },
-  { to: '/audit', label: 'Riwayat', icon: ReceiptText },
-  { to: '/settings', label: 'Pengaturan', icon: Settings },
+const NAV_SECTIONS = [
+  {
+    title: 'WORKSPACE',
+    items: [
+      { to: '/', label: 'Beranda', icon: Home },
+      { to: '/storefront', label: 'Kasir & Menu', icon: Store, dynamicStoreLabel: true },
+    ],
+  },
+  {
+    title: 'INTELLIGENCE',
+    items: [
+      { to: '/approvals', label: 'Saran AI', icon: ShieldCheck, showBadge: true },
+      { to: '/audit', label: 'Riwayat', icon: ReceiptText },
+    ],
+  },
+  {
+    title: 'SISTEM',
+    items: [{ to: '/settings', label: 'Pengaturan', icon: Settings }],
+  },
 ];
-
-const SECONDARY_NAV_ITEMS = [];
 
 export default function AppShell({
   children,
@@ -45,6 +57,7 @@ export default function AppShell({
   const { showToast } = useToast();
   const location = useLocation();
   const navigate = useNavigate();
+  const bizMeta = getBusinessMeta(user?.business_type);
 
   const [updateOpen, setUpdateOpen] = useState(false);
   const [runningAgent, setRunningAgent] = useState(false);
@@ -152,40 +165,49 @@ export default function AppShell({
         )}
       </div>
 
-      {/* Primary Navigation — 5 Core Items */}
-      <nav aria-label="Navigasi utama" className="flex flex-col gap-1">
-        {PRIMARY_NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active =
-            location.pathname === item.to ||
-            (item.to === '/approvals' && location.pathname === '/trace');
-          return (
-            <Link
-              key={item.to}
-              to={item.to}
-              aria-current={active ? 'page' : undefined}
-              className={`relative flex items-center gap-3 px-3.5 py-2.5 rounded-[12px] text-[13px] font-medium transition-colors duration-150 ${
-                active
-                  ? 'text-white font-semibold'
-                  : 'text-white/62 hover:bg-white/8 hover:text-white'
-              }`}
-            >
-              {active && (
-                <NavPillIndicator
-                  layoutId={`${layoutIdPrefix}-pill`}
-                  className="bg-white/14 border border-white/12 rounded-[12px]"
-                />
-              )}
-              <Icon className="relative z-10 w-[18px] h-[18px] shrink-0" aria-hidden="true" />
-              <span className="relative z-10 flex-1 truncate">{item.label}</span>
-              {item.showBadge && pendingCount > 0 && (
-                <span className="relative z-10 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-white text-[#151820] text-[10px] font-bold tabular-nums">
-                  {pendingCount}
-                </span>
-              )}
-            </Link>
-          );
-        })}
+      {/* Grouped Apple-style Sidebar Navigation */}
+      <nav aria-label="Navigasi utama" className="flex flex-col gap-4">
+        {NAV_SECTIONS.map((section) => (
+          <div key={section.title} className="flex flex-col gap-1">
+            <span className="px-3 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-white/38 select-none">
+              {section.title}
+            </span>
+            {section.items.map((item) => {
+              const Icon = item.icon;
+              const active =
+                location.pathname === item.to ||
+                (item.to === '/approvals' && location.pathname === '/trace');
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  aria-current={active ? 'page' : undefined}
+                  className={`relative flex items-center gap-3 px-3 py-2 rounded-[11px] text-[13px] tracking-[-0.01em] transition-colors duration-150 ${
+                    active
+                      ? 'text-white font-semibold'
+                      : 'text-white/64 font-medium hover:bg-white/[0.07] hover:text-white'
+                  }`}
+                >
+                  {active && (
+                    <NavPillIndicator
+                      layoutId={`${layoutIdPrefix}-pill`}
+                      className="bg-white/14 border border-white/12 rounded-[11px]"
+                    />
+                  )}
+                  <Icon className="relative z-10 w-[17px] h-[17px] shrink-0" aria-hidden="true" />
+                  <span className="relative z-10 flex-1 truncate">
+                    {item.dynamicStoreLabel ? bizMeta.navStoreLabel : item.label}
+                  </span>
+                  {item.showBadge && pendingCount > 0 && (
+                    <span className="relative z-10 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-white text-[#151820] text-[10px] font-bold tabular-nums">
+                      {pendingCount}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
       {/* Sidebar Actions */}
@@ -320,13 +342,12 @@ export default function AppShell({
           )}
         </AnimatePresence>
 
-        {/* Main Content Area with Live 3D Wireframes, Moving Gradients & Waves */}
+        {/* Main Content Area with Sweeping Monochrome Waves */}
         <div className="relative flex-1 min-w-0 babari-shell rounded-[26px] overflow-x-clip">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 rounded-[26px] overflow-hidden"
           >
-            <AmbientMotionBg contained />
             {/* Decorative sweeping monochrome waves (top-right, matching reference image) */}
             <svg
               viewBox="0 0 900 320"
@@ -358,31 +379,53 @@ export default function AppShell({
             </svg>
           </div>
 
-          {/* Sleek sticky auto-hiding frosted-glass utility pill bar */}
+          {/* Sleek Apple-style sticky auto-hiding utility bar with breadcrumb */}
           <motion.div
             animate={{
               y: utilityHidden ? '-130%' : '0%',
               opacity: utilityHidden ? 0 : 1,
             }}
             transition={{ type: 'spring', stiffness: 280, damping: 28, mass: 0.75 }}
-            className={`sticky top-3 z-30 mx-4 sm:mx-6 mt-3 px-3.5 py-2 rounded-full bg-white/72 backdrop-blur-xl border border-white/80 shadow-[0_10px_28px_-14px_rgba(15,20,28,0.14)] flex items-center justify-between gap-4 ${
+            className={`sticky top-3 z-30 mx-4 sm:mx-6 mt-3 px-4 py-2 rounded-full bg-white/88 backdrop-blur-md border border-black/[0.07] shadow-[0_2px_10px_-4px_rgba(15,20,28,0.08)] flex items-center justify-between gap-4 ${
               utilityHidden ? 'pointer-events-none' : 'pointer-events-auto'
             }`}
           >
-            <button
-              type="button"
-              onClick={() => {
-                if (onSearchClick) {
-                  onSearchClick();
-                } else {
-                  navigate('/?focusSearch=1');
-                }
-              }}
-              className="flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-[#ECEFF3]/85 hover:bg-[#E5E8EC] border border-[#E2E6EC] text-xs text-light-outline transition-colors w-full max-w-[300px] cursor-pointer"
-            >
-              <Search className="w-3.5 h-3.5 shrink-0 text-[#6B7280]" aria-hidden="true" />
-              <span>Cari SKU atau menu...</span>
-            </button>
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <div className="hidden md:flex items-center gap-1.5 text-xs whitespace-nowrap select-none">
+                <span className="text-[#8E95A2] font-medium">Workspace</span>
+                <span className="text-[#C4C9D4]">/</span>
+                <span className="font-semibold text-[#12151C] tracking-[-0.01em]">
+                  {location.pathname === '/'
+                    ? 'Beranda'
+                    : location.pathname === '/storefront'
+                      ? bizMeta.navStoreLabel
+                      : location.pathname === '/approvals'
+                        ? 'Saran AI'
+                        : location.pathname === '/trace'
+                          ? 'Alasan AI'
+                          : location.pathname === '/audit'
+                            ? 'Riwayat'
+                            : location.pathname === '/settings'
+                              ? 'Pengaturan'
+                              : 'Overview'}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (onSearchClick) {
+                    onSearchClick();
+                  } else {
+                    navigate('/?focusSearch=1');
+                  }
+                }}
+                className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#F3F4F6] hover:bg-[#EAECEF] border border-black/[0.05] text-xs text-[#6B7280] transition-colors w-full max-w-[270px] cursor-pointer"
+              >
+                <Search className="w-3.5 h-3.5 shrink-0 text-[#8E95A2]" aria-hidden="true" />
+                <span className="truncate">{bizMeta.searchPlaceholder}</span>
+              </button>
+            </div>
 
             <div className="flex items-center gap-2 shrink-0">
               <button

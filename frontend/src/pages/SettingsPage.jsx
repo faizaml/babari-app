@@ -16,14 +16,13 @@ import { BentoCard, TactileButton, useToast } from '../components/MotionPrimitiv
 import PasswordStrengthBar from '../components/PasswordStrengthBar';
 import { useAuth } from '../context/AuthContext';
 import { authApi } from '../services/api';
+import {
+  ALL_BUSINESS_TYPES,
+  BUSINESS_TYPE_GROUPS,
+  getBusinessMeta,
+} from '../utils/businessProfile';
 
-const BUSINESS_TYPES = [
-  'Kopi & Minuman',
-  'Snack & Gorengan (Risoles/dll)',
-  'Toko Buah & Fresh',
-  'Bakery & Kue',
-  'Resto / Katering',
-];
+const BUSINESS_TYPES = ALL_BUSINESS_TYPES.map((o) => o.value);
 
 export default function SettingsPage() {
   const { user, updateProfile } = useAuth();
@@ -234,7 +233,7 @@ export default function SettingsPage() {
 
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor={typeId} className="text-xs font-semibold text-[#12151C]">
-                    Jenis Usaha F&amp;B
+                    Kategori Usaha UMKM
                   </label>
                   <select
                     id={typeId}
@@ -242,14 +241,21 @@ export default function SettingsPage() {
                     onChange={(e) =>
                       setProfileForm((p) => ({ ...p, business_type: e.target.value }))
                     }
-                    className="w-full h-[44px] rounded-[12px] border border-[#E2E6EC] bg-[#FAFBFD] px-3.5 text-sm text-[#12151C] focus:bg-white"
+                    className="w-full h-[44px] rounded-[12px] border border-[#E2E6EC] bg-[#FAFBFD] px-3.5 text-sm text-[#12151C] focus:bg-white cursor-pointer"
                   >
-                    {BUSINESS_TYPES.map((t) => (
-                      <option key={t} value={t}>
-                        {t}
-                      </option>
+                    {BUSINESS_TYPE_GROUPS.map((grp) => (
+                      <optgroup key={grp.groupLabel} label={grp.groupLabel}>
+                        {grp.options.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.value}
+                          </option>
+                        ))}
+                      </optgroup>
                     ))}
                   </select>
+                  <span className="text-[11px] text-light-on-surface-variant">
+                    {getBusinessMeta(profileForm.business_type).modeBadge}
+                  </span>
                 </div>
               </div>
 

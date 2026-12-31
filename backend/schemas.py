@@ -445,6 +445,9 @@ class ApprovalApproveRequest(BaseModel):
     bundle_price: float | None = Field(default=None, gt=0)
     rfq_message: str | None = Field(default=None, min_length=1, max_length=4000)
     approver_name: str | None = Field(default=None, max_length=120)
+    enabled_price_skus: list[str] | None = None
+    apply_bundle: bool = True
+    send_rfq: bool = True
 
 
 class ApprovalRejectRequest(BaseModel):

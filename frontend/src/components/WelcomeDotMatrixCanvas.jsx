@@ -259,7 +259,7 @@ export function HeroDotMatrixCanvas({ paused = false, reducedMotion = false }) {
     let lastNow = performance.now();
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.35);
       const rect = canvas.getBoundingClientRect();
       width = Math.max(1, rect.width || window.innerWidth);
       height = Math.max(1, rect.height || window.innerHeight);
@@ -270,6 +270,10 @@ export function HeroDotMatrixCanvas({ paused = false, reducedMotion = false }) {
 
     const drawFrame = (now) => {
       rafId = 0;
+      if (document.hidden && !reducedMotion && !pausedRef.current) {
+        rafId = requestAnimationFrame(drawFrame);
+        return;
+      }
       const dt = Math.min(0.05, (now - lastNow) * 0.001);
       lastNow = now;
 
@@ -282,7 +286,7 @@ export function HeroDotMatrixCanvas({ paused = false, reducedMotion = false }) {
 
       ctx.clearRect(0, 0, width, height);
 
-      // Soft monochrome silver radial atmosphere at top center
+      // Soft navy/blue radial atmosphere at top center
       const topGlow = ctx.createRadialGradient(
         width * (0.5 + ptr.x * 0.05),
         height * 0.18,
@@ -297,9 +301,9 @@ export function HeroDotMatrixCanvas({ paused = false, reducedMotion = false }) {
       ctx.fillStyle = topGlow;
       ctx.fillRect(0, 0, width, height);
 
-      // 3D perspective dot-matrix floor across lower 54%
-      const cols = Math.min(68, Math.max(32, Math.floor(width / 22)));
-      const rows = 20;
+      // 3D perspective dot-matrix floor across lower 54% (tuned density for 60fps on integrated GPUs)
+      const cols = Math.min(46, Math.max(24, Math.floor(width / 30)));
+      const rows = 15;
       const horizonY = height * 0.46 + ptr.y * 10;
 
       for (let r = 0; r < rows; r += 1) {
@@ -475,8 +479,8 @@ export function FooterParticleCanvas({
     if (!ctx) return undefined;
 
     const rand = mulberry32(20261230);
-    const COLS = 48;
-    const ROWS = 24;
+    const COLS = 38;
+    const ROWS = 20;
     const dots = [];
 
     // Pre-sample official babari B monogram target points for Formation 3
@@ -546,7 +550,7 @@ export function FooterParticleCanvas({
     let lastNow = performance.now();
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.35);
       const rect = canvas.getBoundingClientRect();
       width = Math.max(1, rect.width || 560);
       height = Math.max(1, rect.height || 280);
@@ -557,6 +561,10 @@ export function FooterParticleCanvas({
 
     const drawFrame = (now) => {
       rafId = 0;
+      if (document.hidden && !pausedRef.current) {
+        rafId = requestAnimationFrame(drawFrame);
+        return;
+      }
       const dt = Math.min(0.05, (now - lastNow) * 0.001);
       lastNow = now;
       const animate = !pausedRef.current && inViewRef.current;

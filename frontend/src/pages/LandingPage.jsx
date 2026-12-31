@@ -105,7 +105,7 @@ const SCENARIOS = [
     ],
     ripple: [
       {
-        step: 'TRIGGER',
+        step: 'PEMICU',
         stage: 'Sinyal HPP/Stok',
         metric: '+15,1%',
         title: 'Anomali nota supplier',
@@ -114,7 +114,7 @@ const SCENARIOS = [
         spark: 'M2 24 C16 20, 24 26, 38 16 C52 8, 62 16, 74 7 C80 3, 83 6, 86 4',
       },
       {
-        step: '1ST ORDER',
+        step: 'TAHAP 1',
         stage: 'Audit Margin Python',
         metric: '7,5% – 13,2%',
         title: '3 menu di bawah batas',
@@ -123,7 +123,7 @@ const SCENARIOS = [
         spark: 'M2 7 C16 12, 24 6, 40 16 C54 24, 64 16, 76 23 C80 26, 83 22, 86 24',
       },
       {
-        step: '2ND ORDER',
+        step: 'TAHAP 2',
         stage: 'Approval Gate Web',
         metric: 'PENDING',
         title: 'Tunggu setujui pemilik',
@@ -132,7 +132,7 @@ const SCENARIOS = [
         spark: 'M2 18 C16 11, 28 23, 44 14 C58 7, 68 18, 86 10',
       },
       {
-        step: '3RD ORDER',
+        step: 'TAHAP 3',
         stage: 'Storefront + RFQ + Log',
         metric: '+Rp 1,49 Jt',
         title: 'Eksekusi & audit penuh',
@@ -195,7 +195,7 @@ const SCENARIOS = [
     ],
     ripple: [
       {
-        step: 'TRIGGER',
+        step: 'PEMICU',
         stage: 'Sinyal HPP/Stok',
         metric: '25 Hari',
         title: 'Stok tak terjual > 20 hari',
@@ -204,7 +204,7 @@ const SCENARIOS = [
         spark: 'M2 22 C16 16, 28 24, 42 14 C56 6, 66 15, 86 6',
       },
       {
-        step: '1ST ORDER',
+        step: 'TAHAP 1',
         stage: 'Audit Margin Python',
         metric: 'Rp 130 Rb',
         title: 'Cek titik impas bundling',
@@ -213,7 +213,7 @@ const SCENARIOS = [
         spark: 'M2 21 C16 14, 28 22, 44 13 C58 7, 70 16, 86 9',
       },
       {
-        step: '2ND ORDER',
+        step: 'TAHAP 2',
         stage: 'Approval Gate Web',
         metric: 'Editable',
         title: 'Preset -10% / -15% / -20%',
@@ -222,7 +222,7 @@ const SCENARIOS = [
         spark: 'M2 17 C16 12, 28 21, 44 14 C58 8, 70 16, 86 8',
       },
       {
-        step: '3RD ORDER',
+        step: 'TAHAP 3',
         stage: 'Storefront + RFQ + Log',
         metric: '+Rp 575 Rb',
         title: 'Auto-Bundle live di kasir',
@@ -285,7 +285,7 @@ const SCENARIOS = [
     ],
     ripple: [
       {
-        step: 'TRIGGER',
+        step: 'PEMICU',
         stage: 'Sinyal HPP/Stok',
         metric: '2× Pairing',
         title: 'Pola menu pelengkap',
@@ -294,7 +294,7 @@ const SCENARIOS = [
         spark: 'M2 23 C16 17, 28 23, 42 14 C56 7, 68 16, 86 7',
       },
       {
-        step: '1ST ORDER',
+        step: 'TAHAP 1',
         stage: 'Audit Margin Python',
         metric: '21,6%',
         title: 'Simulasi untung paket',
@@ -303,7 +303,7 @@ const SCENARIOS = [
         spark: 'M2 22 C16 16, 28 22, 44 13 C58 6, 70 15, 86 6',
       },
       {
-        step: '2ND ORDER',
+        step: 'TAHAP 2',
         stage: 'Approval Gate Web',
         metric: '1-Klik',
         title: 'Konfirmasi pemilik toko',
@@ -312,7 +312,7 @@ const SCENARIOS = [
         spark: 'M2 18 C16 12, 28 21, 44 13 C58 7, 70 15, 86 8',
       },
       {
-        step: '3RD ORDER',
+        step: 'TAHAP 3',
         stage: 'Storefront + RFQ + Log',
         metric: '+Rp 2,14 Jt',
         title: 'Katalog & kasir aktif',
@@ -485,7 +485,12 @@ export default function LandingPage() {
   const [scenarioId, setScenarioId] = useState('hpp');
   const [heroPulse, setHeroPulse] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useState(() => {
+    if (typeof navigator === 'undefined') return false;
+    const cores = navigator.hardwareConcurrency;
+    const mem = navigator.deviceMemory;
+    return (typeof cores === 'number' && cores <= 2) || (typeof mem === 'number' && mem <= 2);
+  });
   const [scanId, setScanId] = useState(0);
   const [activeStep, setActiveStep] = useState(-1);
   const [selectedCompare, setSelectedCompare] = useState('b');
@@ -816,12 +821,12 @@ export default function LandingPage() {
         className="fixed top-0 inset-x-0 z-40 px-4 sm:px-6 pt-3 pointer-events-none"
       >
         <div
-          className={`relative max-w-5xl mx-auto h-11 sm:h-[46px] rounded-full backdrop-blur-2xl saturate-150 border pl-3.5 pr-2 sm:pl-4 sm:pr-2.5 flex items-center justify-between gap-3 transition-colors duration-300 overflow-hidden ${
+          className={`relative max-w-5xl mx-auto h-11 sm:h-[46px] rounded-full backdrop-blur-xl saturate-150 border pl-3.5 pr-2 sm:pl-4 sm:pr-2.5 flex items-center justify-between gap-3 transition-colors duration-300 overflow-hidden ${
             navHidden ? 'pointer-events-none' : 'pointer-events-auto'
           } ${
             navIsLight
               ? 'bg-white/84 border-slate-200/90 text-[#12151C] shadow-[0_10px_28px_-12px_rgba(18,21,28,0.14),inset_0_1px_0_rgba(255,255,255,0.95)]'
-              : 'bg-[#0B0E14]/76 border-white/[0.11] text-white shadow-[0_10px_30px_-10px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.12)]'
+              : 'bg-[#0B0E14]/88 border-white/[0.12] text-white shadow-[0_10px_30px_-10px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.12)]'
           }`}
         >
           <motion.a
@@ -990,12 +995,17 @@ export default function LandingPage() {
         <HeroToPortalTheater
           paused={paused}
           reducedMotion={reducedMotion}
-          heroCanvas={<HeroDotMatrixCanvas paused={paused} reducedMotion={reducedMotion} />}
+          renderHeroCanvas={({ active }) => (
+            <HeroDotMatrixCanvas
+              paused={paused || !active}
+              reducedMotion={reducedMotion}
+            />
+          )}
           renderHero={({ progress, disableFX: heroStatic }) => (
             <>
               {/* Live Auto-Typing Scenario Prompt Bar */}
               <div className="relative z-10 w-full max-w-3xl mx-auto flex flex-col items-center gap-3 mt-4">
-                <div className="w-full max-w-2xl rounded-full bg-[#131720]/90 backdrop-blur-2xl border border-white/14 p-1.5 pl-2.5 flex items-center justify-between gap-3 shadow-[0_20px_54px_-18px_rgba(255,255,255,0.16)]">
+                <div className="w-full max-w-2xl rounded-full bg-[#131720]/94 backdrop-blur-md border border-white/14 p-1.5 pl-2.5 flex items-center justify-between gap-3 shadow-[0_20px_54px_-18px_rgba(255,255,255,0.16)]">
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <span className="w-8 h-8 rounded-full bg-white/[0.06] border border-white/14 flex items-center justify-center shrink-0">
                       <BabariLogo darkHero compact size="sm" showTagline={false} />
@@ -1096,7 +1106,7 @@ export default function LandingPage() {
                         tiltMax={8}
                         paused={paused}
                         reducedMotion={reducedMotion}
-                        className="w-full rounded-[18px] bg-[#131720]/86 backdrop-blur-xl border border-white/14 shadow-[0_18px_42px_-16px_rgba(0,0,0,0.72)] overflow-hidden"
+                        className="w-full rounded-[18px] bg-[#131720]/92 backdrop-blur-md border border-white/14 shadow-[0_18px_42px_-16px_rgba(0,0,0,0.72)] overflow-hidden"
                       >
                         {!heroStatic && heroPulse > 0 && (
                           <motion.div
@@ -1348,7 +1358,7 @@ export default function LandingPage() {
                             tiltMax={6}
                             paused={paused}
                             reducedMotion={reducedMotion}
-                            className={`rounded-[20px] backdrop-blur-xl border transition-all duration-300 ${
+                            className={`rounded-[20px] backdrop-blur-md border transition-all duration-300 ${
                               isWireframe
                                 ? 'bg-[#0B101A]/55 border-dashed border-white/15'
                                 : isCurrentPulse

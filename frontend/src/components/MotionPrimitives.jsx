@@ -22,8 +22,8 @@ export const NAV_SPRING = {
 };
 
 /**
- * Apple Bento card with subtle lift (y: -4, scale: 1.006), spring physics,
- * border highlight on hover, and butter-smooth scroll-scrubbed entry/exit.
+ * Apple Bento card with subtle lift (y: -3), spring physics, and border highlight on hover.
+ * scrollScrub defaults to false on dense app screens to keep scrolling smooth on all laptops.
  */
 export function BentoCard({
   children,
@@ -31,9 +31,55 @@ export function BentoCard({
   variant = 'default',
   as = 'article',
   interactive = true,
-  scrollScrub = true,
+  scrollScrub = false,
   style,
   onClick,
+  ...rest
+}) {
+  const Component = motion[as] || motion.article;
+  const baseClass =
+    variant === 'hero'
+      ? 'babari-hero-card rounded-[20px] text-white'
+      : 'babari-bento rounded-[20px] transition-colors duration-150 hover:border-[#B8C0CC]';
+
+  if (scrollScrub) {
+    return (
+      <ScrubbedBentoCard
+        Component={Component}
+        baseClass={baseClass}
+        className={className}
+        interactive={interactive}
+        style={style}
+        onClick={onClick}
+        {...rest}
+      >
+        {children}
+      </ScrubbedBentoCard>
+    );
+  }
+
+  return (
+    <Component
+      whileHover={interactive ? { y: -3 } : undefined}
+      transition={BENTO_SPRING}
+      style={style}
+      onClick={onClick}
+      className={`${baseClass} ${className}`}
+      {...rest}
+    >
+      {children}
+    </Component>
+  );
+}
+
+function ScrubbedBentoCard({
+  Component,
+  baseClass,
+  className,
+  interactive,
+  style,
+  onClick,
+  children,
   ...rest
 }) {
   const ref = useRef(null);
@@ -51,27 +97,19 @@ export function BentoCard({
   const scrubY = useTransform(smooth, [0, 1], [22, 0]);
   const scrubScale = useTransform(smooth, [0, 1], [0.975, 1]);
 
-  const Component = motion[as] || motion.article;
-  const baseClass =
-    variant === 'hero'
-      ? 'babari-hero-card rounded-[20px] text-white'
-      : 'babari-bento rounded-[20px] transition-colors duration-150 hover:border-[#B8C0CC]';
-
-  const enableScrub = scrollScrub && !prefersReduced;
-  const mergedStyle = enableScrub
-    ? {
+  const mergedStyle = prefersReduced
+    ? style
+    : {
         opacity: scrubOpacity,
         y: scrubY,
         scale: scrubScale,
-        willChange: 'transform, opacity',
         ...style,
-      }
-    : style;
+      };
 
   return (
     <Component
       ref={ref}
-      whileHover={interactive ? { y: -4, scale: 1.006 } : undefined}
+      whileHover={interactive ? { y: -3 } : undefined}
       transition={BENTO_SPRING}
       style={mergedStyle}
       onClick={onClick}

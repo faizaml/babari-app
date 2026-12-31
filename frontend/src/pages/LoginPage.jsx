@@ -9,6 +9,11 @@ import Login3DCanvas from '../components/Login3DCanvas';
 import { NavPillIndicator, TactileButton, useToast } from '../components/MotionPrimitives';
 import PasswordStrengthBar from '../components/PasswordStrengthBar';
 import { useAuth } from '../context/AuthContext';
+import {
+  BUSINESS_TYPE_GROUPS,
+  getBusinessDefaults,
+  isRetailBusiness,
+} from '../utils/businessProfile';
 
 export default function LoginPage() {
   const { login, register } = useAuth();
@@ -16,6 +21,7 @@ export default function LoginPage() {
   const navigate = useNavigate();
 
   const storeId = useId();
+  const bizTypeId = useId();
   const emailId = useId();
   const passId = useId();
   const confirmPassId = useId();
@@ -23,6 +29,7 @@ export default function LoginPage() {
 
   const [mode, setMode] = useState('masuk'); // 'masuk' | 'daftar'
   const [storeName, setStoreName] = useState('');
+  const [businessType, setBusinessType] = useState('Toko Kelontong & Sembako');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -65,10 +72,14 @@ export default function LoginPage() {
     }
     setSubmitting(true);
     try {
+      const defaults = getBusinessDefaults(businessType);
       const user =
         mode === 'daftar'
           ? await register({
               store_name: storeName.trim(),
+              business_type: businessType,
+              min_margin_pct: defaults.min_margin_pct,
+              deadstock_days: defaults.deadstock_days,
               email: email.trim(),
               password,
             })
@@ -99,7 +110,7 @@ export default function LoginPage() {
   return (
     <div className="relative min-h-screen babari-ambient-bg flex items-center justify-center p-4 sm:p-8">
       <AmbientMotionBg />
-      <main className="relative z-10 w-full max-w-[1120px] babari-shell rounded-[28px] p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch lg:h-[742px]">
+      <main className="relative z-10 w-full max-w-[1120px] babari-shell rounded-[28px] p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch lg:min-h-[760px]">
         {/* Left Obsidian Hero Panel — fixed consistent height across modes */}
         <section className="lg:col-span-5 babari-hero-card rounded-[22px] p-7 sm:p-9 flex flex-col justify-between min-h-[480px] lg:h-full text-white relative overflow-hidden">
           <Login3DCanvas />
@@ -342,10 +353,10 @@ export default function LoginPage() {
                               name="store_name"
                               type="text"
                               required
-                              placeholder="Kopi Senja"
+                              placeholder={isRetailBusiness(businessType) ? 'Kelontong Berkah' : 'Kopi Senja'}
                               value={storeName}
                               onChange={(e) => setStoreName(e.target.value)}
-                              className="w-full h-[44px] rounded-[12px] border border-[#E2E6EC] bg-[#FAFBFD] px-3.5 text-sm text-midnight-navy placeholder:text-light-outline focus:bg-white transition-colors"
+                              className="w-full h-[42px] rounded-[12px] border border-[#E2E6EC] bg-[#FAFBFD] px-3.5 text-sm text-midnight-navy placeholder:text-light-outline focus:bg-white transition-colors"
                             />
                           </div>
 
@@ -363,13 +374,43 @@ export default function LoginPage() {
                               placeholder="Konfirmasi"
                               value={confirmPassword}
                               onChange={(e) => setConfirmPassword(e.target.value)}
-                              className={`w-full h-[44px] rounded-[12px] border bg-[#FAFBFD] px-3.5 text-sm text-midnight-navy placeholder:text-light-outline focus:bg-white transition-colors ${
+                              className={`w-full h-[42px] rounded-[12px] border bg-[#FAFBFD] px-3.5 text-sm text-midnight-navy placeholder:text-light-outline focus:bg-white transition-colors ${
                                 confirmPassword && confirmPassword !== password
                                   ? 'border-coral-danger'
                                   : 'border-[#E2E6EC]'
                               }`}
                             />
                           </div>
+                        </div>
+
+                        <div className="flex flex-col gap-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <label htmlFor={bizTypeId} className="text-xs font-semibold text-midnight-navy">
+                              Kategori Usaha
+                            </label>
+                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#ECEFF3] text-[#374151]">
+                              {isRetailBusiness(businessType)
+                                ? 'Retail (Tanpa Dapur)'
+                                : 'F&B (Pakai Dapur)'}
+                            </span>
+                          </div>
+                          <select
+                            id={bizTypeId}
+                            name="business_type"
+                            value={businessType}
+                            onChange={(e) => setBusinessType(e.target.value)}
+                            className="w-full h-[42px] rounded-[12px] border border-[#E2E6EC] bg-[#FAFBFD] px-3.5 text-xs sm:text-sm text-midnight-navy focus:bg-white transition-colors cursor-pointer"
+                          >
+                            {BUSINESS_TYPE_GROUPS.map((grp) => (
+                              <optgroup key={grp.groupLabel} label={grp.groupLabel}>
+                                {grp.options.map((opt) => (
+                                  <option key={opt.value} value={opt.value}>
+                                    {opt.value}
+                                  </option>
+                                ))}
+                              </optgroup>
+                            ))}
+                          </select>
                         </div>
                       </motion.div>
                     )}

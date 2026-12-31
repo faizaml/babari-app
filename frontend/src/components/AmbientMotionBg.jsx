@@ -60,7 +60,7 @@ export default function AmbientMotionBg({ contained = false }) {
     let height = 1;
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
       const rect = contained && container
         ? container.getBoundingClientRect()
         : { width: window.innerWidth, height: window.innerHeight };
@@ -102,6 +102,7 @@ export default function AmbientMotionBg({ contained = false }) {
     }
 
     let rafId = 0;
+    let lastDraw = 0;
     const start = performance.now();
 
     const drawCrystal = (cx, cy, radius, rotX, rotY, strokeRgba, dotRgba) => {
@@ -149,6 +150,17 @@ export default function AmbientMotionBg({ contained = false }) {
     };
 
     const render = (now) => {
+      if (!reduced && document.hidden) {
+        rafId = requestAnimationFrame(render);
+        return;
+      }
+      // Throttle ambient wireframe canvas to ~30fps to save GPU/battery on laptops
+      if (!reduced && lastDraw && now - lastDraw < 32) {
+        rafId = requestAnimationFrame(render);
+        return;
+      }
+      lastDraw = now;
+
       const t = reduced ? 0 : (now - start) * 0.001;
 
       if (!reduced) {
@@ -238,44 +250,38 @@ export default function AmbientMotionBg({ contained = false }) {
         contained ? 'absolute' : 'fixed'
       } inset-0 z-0 overflow-hidden pointer-events-none select-none`}
     >
-      {/* Slow drifting slate-silver orb (top-left) */}
+      {/* Soft radial gradient orbs (zero CSS blur-3xl GPU pass) */}
       <div
-        className="babari-bg-orb-1 absolute -top-[18%] -left-[10%] w-[62vw] h-[62vw] max-w-[820px] max-h-[820px] rounded-full blur-3xl opacity-85"
+        className="babari-bg-orb-1 absolute -top-[18%] -left-[10%] w-[62vw] h-[62vw] max-w-[820px] max-h-[820px] rounded-full opacity-80"
         style={{
           background:
-            'radial-gradient(circle, rgba(148,163,184,0.48) 0%, rgba(203,213,225,0.30) 46%, transparent 74%)',
-          willChange: 'transform',
+            'radial-gradient(circle, rgba(148,163,184,0.44) 0%, rgba(203,213,225,0.22) 44%, transparent 72%)',
         }}
       />
 
-      {/* Luminous pure-white floating orb (center-right) */}
       <div
-        className="babari-bg-orb-2 absolute top-[14%] -right-[14%] w-[58vw] h-[58vw] max-w-[780px] max-h-[780px] rounded-full blur-3xl opacity-90"
+        className="babari-bg-orb-2 absolute top-[14%] -right-[14%] w-[58vw] h-[58vw] max-w-[780px] max-h-[780px] rounded-full opacity-85"
         style={{
           background:
-            'radial-gradient(circle, rgba(255,255,255,0.96) 0%, rgba(226,232,240,0.48) 44%, transparent 72%)',
-          willChange: 'transform',
+            'radial-gradient(circle, rgba(255,255,255,0.92) 0%, rgba(226,232,240,0.38) 44%, transparent 70%)',
         }}
       />
 
-      {/* Cool graphite-silver mist orb (bottom) */}
       <div
-        className="babari-bg-orb-3 absolute -bottom-[24%] left-[22%] w-[64vw] h-[64vw] max-w-[860px] max-h-[860px] rounded-full blur-3xl opacity-80"
+        className="babari-bg-orb-3 absolute -bottom-[24%] left-[22%] w-[64vw] h-[64vw] max-w-[860px] max-h-[860px] rounded-full opacity-75"
         style={{
           background:
-            'radial-gradient(circle, rgba(100,116,139,0.36) 0%, rgba(184,192,204,0.26) 48%, transparent 74%)',
-          willChange: 'transform',
+            'radial-gradient(circle, rgba(100,116,139,0.32) 0%, rgba(184,192,204,0.20) 46%, transparent 72%)',
         }}
       />
 
       {/* Smooth interactive cursor-following silver light glow */}
       <div
         ref={spotRef}
-        className="hidden md:block absolute top-0 left-0 w-[560px] h-[560px] rounded-full blur-3xl opacity-65"
+        className="hidden md:block absolute top-0 left-0 w-[560px] h-[560px] rounded-full opacity-55"
         style={{
           background:
-            'radial-gradient(circle, rgba(148,163,184,0.36) 0%, rgba(255,255,255,0.44) 38%, transparent 70%)',
-          willChange: 'transform',
+            'radial-gradient(circle, rgba(148,163,184,0.30) 0%, rgba(255,255,255,0.36) 36%, transparent 68%)',
         }}
       />
 

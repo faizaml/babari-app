@@ -38,6 +38,7 @@ import {
   formatIDR,
   ordersApi,
 } from '../services/api';
+import { getBusinessMeta } from '../utils/businessProfile';
 
 const EMPTY_MENU_FORM = {
   id: null,
@@ -57,6 +58,8 @@ export default function StorefrontPage() {
   const { user, refreshMe } = useAuth();
   const { showToast } = useToast();
   const menuModalTitleId = useId();
+  const bizMeta = getBusinessMeta(user?.business_type);
+  const isRetail = bizMeta.isRetail;
 
   const [activeTab, setActiveTab] = useState('catalog'); // 'catalog' | 'pos' | 'kitchen'
   const [skus, setSkus] = useState([]);
@@ -290,13 +293,27 @@ export default function StorefrontPage() {
     );
   });
 
-  const bundledSku = skus.find((s) => s.is_bundled);
-  const activeKitchenCount = orders.filter((o) => o.status !== 'SIAP').length;
+  const bundleSkuItem =
+    skus.find((s) => String(s.sku_code || '').toUpperCase().startsWith('BND-')) || null;
+  const bundledSku = bundleSkuItem || skus.find((s) => s.is_bundled);
+  const posSortedSkus = [...filteredSkus].sort((a, b) => {
+    const aIsBundle = String(a.sku_code || '').toUpperCase().startsWith('BND-') ? 1 : 0;
+    const bIsBundle = String(b.sku_code || '').toUpperCase().startsWith('BND-') ? 1 : 0;
+    return bIsBundle - aIsBundle;
+  });
+  const activeKitchenCount = isRetail
+    ? orders.filter((o) => (o.payment_status || 'LUNAS') !== 'LUNAS').length
+    : orders.filter((o) => o.status !== 'SIAP').length;
 
   const subTabs = [
-    { id: 'catalog', label: 'Katalog & Admin Menu', icon: Store },
+    { id: 'catalog', label: bizMeta.catalogTabLabel, icon: Store },
     { id: 'pos', label: 'Kasir & Pembayaran', icon: CreditCard, badge: cartItemCount },
-    { id: 'kitchen', label: 'Antrean Dapur', icon: ChefHat, badge: activeKitchenCount },
+    {
+      id: 'kitchen',
+      label: bizMeta.thirdTabLabel,
+      icon: isRetail ? ReceiptText : ChefHat,
+      badge: activeKitchenCount,
+    },
   ];
 
   return (
@@ -305,11 +322,16 @@ export default function StorefrontPage() {
         {/* Header + Sub-tabs */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-midnight-navy">
-              POS &amp; Storefront — {storeName}
-            </h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-bold text-midnight-navy">
+                POS &amp; Storefront — {storeName}
+              </h1>
+              <span className="px-2.5 py-0.5 rounded-full bg-[#ECEFF3] border border-[#DCE1E8] text-[11px] font-semibold text-[#374151]">
+                {user?.business_type || 'Kopi & Minuman'}
+              </span>
+            </div>
             <p className="text-xs text-light-on-surface-variant mt-0.5">
-              Kelola menu, terima pembayaran (potong stok otomatis), dan pantau antrean dapur real-time
+              {bizMeta.headerSubtitle}
             </p>
           </div>
 
@@ -376,8 +398,8 @@ export default function StorefrontPage() {
               />
               <input
                 type="search"
-                aria-label="Cari menu atau kode SKU"
-                placeholder="Cari menu atau kode SKU..."
+                aria-label={bizMeta.searchPlaceholder}
+                placeholder={bizMeta.searchPlaceholder}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-10 pr-4 py-2 rounded-full border border-light-outline-variant bg-white text-xs text-midnight-navy placeholder:text-light-outline"
@@ -387,7 +409,7 @@ export default function StorefrontPage() {
             {activeTab === 'catalog' && (
               <TactileButton onClick={openCreateMenu} className="px-5 py-2 text-xs">
                 <Plus className="w-4 h-4 text-cyan-glow" aria-hidden="true" />
-                <span>Tambah Menu</span>
+                <span>Tambah {bizMeta.itemNoun}</span>
               </TactileButton>
             )}
           </div>
@@ -428,10 +450,16 @@ export default function StorefrontPage() {
                 </div>
                 <TactileButton
                   variant="secondary"
-                  onClick={() => setActiveTab('pos')}
+                  onClick={() => {
+                    if (bundleSkuItem && bundleSkuItem.stock > 0) {
+                      addToCart(bundleSkuItem);
+                      showToast(`${bundleSkuItem.name} masuk keranjang kasir`, 'success');
+                    }
+                    setActiveTab('pos');
+                  }}
                   className="relative z-10 bg-white text-midnight-navy px-5 py-2.5 text-xs shrink-0"
                 >
-                  <span>Buka Kasir</span>
+                  <span>{bundleSkuItem ? '+ Tambah ke Kasir' : 'Buka Kasir'}</span>
                 </TactileButton>
               </BentoCard>
             )}
@@ -452,6 +480,8 @@ export default function StorefrontPage() {
                           <div className="w-11 h-11 rounded-[12px] bg-light-surface-container-low flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105">
                             {sku.is_deadstock ? (
                               <Package className="w-5 h-5 text-amber-warn" aria-hidden="true" />
+                            ) : isRetail ? (
+                              <ShoppingBag className="w-5 h-5 text-royal-blue" aria-hidden="true" />
                             ) : (
                               <UtensilsCrossed className="w-5 h-5 text-royal-blue" aria-hidden="true" />
                             )}
@@ -526,7 +556,7 @@ export default function StorefrontPage() {
                         onClick={() => openEditMenu(sku)}
                         className="px-3 py-1.5 rounded-full bg-light-surface-container-low hover:bg-light-surface-container text-xs font-semibold text-midnight-navy cursor-pointer"
                       >
-                        Edit Menu
+                        Edit {bizMeta.itemNoun}
                       </button>
                     </div>
                   </BentoCard>
@@ -539,54 +569,115 @@ export default function StorefrontPage() {
         {/* TAB 2: Kasir & Pembayaran (POS) */}
         {activeTab === 'pos' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            {/* Quick Menu Grid (7 cols) */}
-            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {filteredSkus.map((sku) => {
-                const inCart = cart.find((c) => c.sku.id === sku.id);
-                const outOfStock = sku.stock <= 0;
-                return (
-                  <button
-                    key={sku.id}
-                    type="button"
-                    disabled={outOfStock}
-                    onClick={() => addToCart(sku)}
-                    className={`text-left babari-bento rounded-[18px] p-4 flex flex-col justify-between gap-2.5 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                      inCart
-                        ? 'ring-2 ring-royal-blue/40 border-royal-blue/50'
-                        : 'hover:border-royal-blue/35'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <span className="font-mono text-[10.5px] text-light-outline block">
-                          {sku.sku_code}
+            {/* Quick Menu Grid (7 cols) — Approved Bundles pinned at top */}
+            <div className="lg:col-span-7 flex flex-col gap-3">
+              {posSortedSkus.some((s) =>
+                String(s.sku_code || '').toUpperCase().startsWith('BND-')
+              ) && (
+                <div className="rounded-[16px] bg-[#12151C] text-white px-4 py-3 flex items-center justify-between gap-2 text-xs shadow-sm">
+                  <span className="inline-flex items-center gap-2 font-semibold">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+                    Paket Bundling dari Saran AI aktif &amp; siap ditransaksikan di kasir
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-[10px] font-bold text-emerald-200 shrink-0">
+                    AUTO-SYNC
+                  </span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {posSortedSkus.map((sku) => {
+                  const inCart = cart.find((c) => c.sku.id === sku.id);
+                  const outOfStock = sku.stock <= 0;
+                  const isBundleSku = String(sku.sku_code || '')
+                    .toUpperCase()
+                    .startsWith('BND-');
+                  return (
+                    <button
+                      key={sku.id}
+                      type="button"
+                      disabled={outOfStock}
+                      onClick={() => addToCart(sku)}
+                      className={`text-left rounded-[18px] p-4 flex flex-col justify-between gap-2.5 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                        isBundleSku
+                          ? 'sm:col-span-2 bg-gradient-to-br from-[#141925] to-[#1E2638] text-white border border-[#D4AF37]/45 shadow-md hover:border-[#E5C158]'
+                          : 'babari-bento'
+                      } ${
+                        inCart
+                          ? isBundleSku
+                            ? 'ring-2 ring-[#E5C158]/70'
+                            : 'ring-2 ring-royal-blue/40 border-royal-blue/50'
+                          : isBundleSku
+                            ? ''
+                            : 'hover:border-royal-blue/35'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-1.5 mb-0.5">
+                            <span
+                              className={`font-mono text-[10.5px] ${
+                                isBundleSku ? 'text-white/60' : 'text-light-outline'
+                              }`}
+                            >
+                              {sku.sku_code}
+                            </span>
+                            {isBundleSku && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E5C158] text-[#0A0C10] text-[9.5px] font-bold">
+                                <Sparkles className="w-2.5 h-2.5" aria-hidden="true" />
+                                PAKET BUNDLING AI
+                              </span>
+                            )}
+                          </div>
+                          <span
+                            className={`text-sm font-bold block ${
+                              isBundleSku ? 'text-white' : 'text-midnight-navy'
+                            }`}
+                          >
+                            {sku.name}
+                          </span>
+                        </div>
+                        {inCart && (
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums shrink-0 ${
+                              isBundleSku
+                                ? 'bg-white text-[#12151C]'
+                                : 'bg-royal-blue text-white'
+                            }`}
+                          >
+                            {inCart.quantity}x
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between text-xs">
+                        <span
+                          className={`font-bold tabular-nums ${
+                            isBundleSku ? 'text-white text-sm' : 'text-midnight-navy'
+                          }`}
+                        >
+                          {formatIDR(sku.selling_price)}
                         </span>
-                        <span className="text-sm font-bold text-midnight-navy">
-                          {sku.name}
+                        <span
+                          className={`font-medium tabular-nums ${
+                            outOfStock
+                              ? 'text-coral-text'
+                              : isBundleSku
+                                ? 'text-white/75'
+                                : 'text-light-on-surface-variant'
+                          }`}
+                        >
+                          {outOfStock
+                            ? 'Stok Habis'
+                            : isBundleSku
+                              ? `Tersedia ${sku.stock} paket`
+                              : `Sisa ${sku.stock}`}
                         </span>
                       </div>
-                      {inCart && (
-                        <span className="px-2 py-0.5 rounded-full bg-royal-blue text-white text-[11px] font-bold tabular-nums shrink-0">
-                          {inCart.quantity}x
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-midnight-navy tabular-nums">
-                        {formatIDR(sku.selling_price)}
-                      </span>
-                      <span
-                        className={`font-medium tabular-nums ${
-                          outOfStock ? 'text-coral-text' : 'text-light-on-surface-variant'
-                        }`}
-                      >
-                        {outOfStock ? 'Stok Habis' : `Sisa ${sku.stock}`}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Sticky Checkout Cart Panel (5 cols) */}
@@ -754,8 +845,8 @@ export default function StorefrontPage() {
 
                 <input
                   type="text"
-                  placeholder="Catatan dapur (opsional, mis. less sugar)"
-                  aria-label="Catatan dapur"
+                  placeholder={bizMeta.notesPlaceholder}
+                  aria-label="Catatan transaksi"
                   value={orderNotes}
                   onChange={(e) => setOrderNotes(e.target.value)}
                   className="rounded-[10px] border border-light-outline-variant bg-white px-3.5 py-2 text-xs"
@@ -796,7 +887,7 @@ export default function StorefrontPage() {
           </div>
         )}
 
-        {/* TAB 3: Antrean Dapur (Kitchen Display) */}
+        {/* TAB 3: Riwayat Transaksi (Retail) OR Antrean Dapur (F&B) */}
         {activeTab === 'kitchen' && (
           <div className="flex flex-col gap-4">
             {orders.length === 0 ? (
@@ -804,12 +895,18 @@ export default function StorefrontPage() {
                 interactive={false}
                 className="p-10 text-center flex flex-col items-center gap-3"
               >
-                <ChefHat className="w-10 h-10 text-royal-blue" aria-hidden="true" />
+                {isRetail ? (
+                  <ReceiptText className="w-10 h-10 text-royal-blue" aria-hidden="true" />
+                ) : (
+                  <ChefHat className="w-10 h-10 text-royal-blue" aria-hidden="true" />
+                )}
                 <h2 className="text-base font-bold text-midnight-navy">
-                  Antrean Dapur Kosong
+                  {isRetail ? 'Belum Ada Transaksi Hari Ini' : 'Antrean Dapur Kosong'}
                 </h2>
                 <p className="text-xs text-light-on-surface-variant">
-                  Pesanan yang dibayar melalui tab Kasir &amp; Pembayaran akan otomatis muncul di sini.
+                  {isRetail
+                    ? 'Transaksi dari tab Kasir & Pembayaran akan otomatis tercatat di sini lengkap dengan struk digital.'
+                    : 'Pesanan yang dibayar melalui tab Kasir & Pembayaran akan otomatis muncul di sini.'}
                 </p>
                 <TactileButton
                   onClick={() => setActiveTab('pos')}
@@ -821,6 +918,7 @@ export default function StorefrontPage() {
             ) : (
               <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {orders.map((order) => {
+                  const isPaid = (order.payment_status || 'LUNAS') === 'LUNAS';
                   const isWaiting = order.status === 'MENUNGGU';
                   const isCooking = order.status === 'DIMASAK';
                   const isReady = order.status === 'SIAP';
@@ -831,11 +929,15 @@ export default function StorefrontPage() {
                       key={order.id}
                       interactive={false}
                       className={`p-5 flex flex-col justify-between gap-4 border-2 ${
-                        isWaiting
-                          ? 'border-amber-warn/50'
-                          : isCooking
-                            ? 'border-royal-blue/50'
-                            : 'border-emerald-safe/45'
+                        isRetail
+                          ? isPaid
+                            ? 'border-emerald-safe/45'
+                            : 'border-amber-warn/50'
+                          : isWaiting
+                            ? 'border-amber-warn/50'
+                            : isCooking
+                              ? 'border-royal-blue/50'
+                              : 'border-emerald-safe/45'
                       }`}
                     >
                       <div className="flex flex-col gap-3">
@@ -852,34 +954,42 @@ export default function StorefrontPage() {
                             </span>
                             <span
                               className={`mt-1 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                (order.payment_status || 'LUNAS') === 'LUNAS'
+                                isPaid
                                   ? 'bg-emerald-bg text-emerald-text'
                                   : 'bg-amber-bg text-amber-text border border-amber-warn/30'
                               }`}
                             >
-                              {(order.payment_status || 'LUNAS') === 'LUNAS'
-                                ? 'LUNAS'
-                                : 'MENUNGGU BAYAR'}
+                              {isPaid ? 'LUNAS' : 'MENUNGGU BAYAR'}
                             </span>
                           </div>
 
                           <span
                             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                              isWaiting
-                                ? 'bg-amber-bg text-amber-text'
-                                : isCooking
-                                  ? 'bg-sky-ambient text-royal-blue'
-                                  : 'bg-emerald-bg text-emerald-text'
+                              isRetail
+                                ? isPaid
+                                  ? 'bg-emerald-bg text-emerald-text'
+                                  : 'bg-amber-bg text-amber-text'
+                                : isWaiting
+                                  ? 'bg-amber-bg text-amber-text'
+                                  : isCooking
+                                    ? 'bg-sky-ambient text-royal-blue'
+                                    : 'bg-emerald-bg text-emerald-text'
                             }`}
                           >
-                            {isWaiting ? (
+                            {isRetail ? (
+                              isPaid ? (
+                                <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                              ) : (
+                                <Clock className="w-3 h-3" aria-hidden="true" />
+                              )
+                            ) : isWaiting ? (
                               <Clock className="w-3 h-3" aria-hidden="true" />
                             ) : isCooking ? (
                               <Flame className="w-3 h-3" aria-hidden="true" />
                             ) : (
                               <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
                             )}
-                            {order.status}
+                            {isRetail ? (isPaid ? 'SELESAI' : 'MENUNGGU') : order.status}
                           </span>
                         </div>
 
@@ -925,7 +1035,7 @@ export default function StorefrontPage() {
                           </div>
                         </div>
 
-                        {(order.payment_status || 'LUNAS') !== 'LUNAS' && (
+                        {!isPaid && (
                           <button
                             type="button"
                             onClick={() => setQrisOrder(order)}
@@ -936,32 +1046,45 @@ export default function StorefrontPage() {
                           </button>
                         )}
 
-                        {isWaiting && (
-                          <TactileButton
-                            variant="primary"
-                            disabled={busy}
-                            onClick={() => handleOrderStatus(order.id, 'DIMASAK')}
-                            className="w-full py-2.5 text-xs"
+                        {isRetail ? (
+                          <button
+                            type="button"
+                            onClick={() => setReceiptOrder(order)}
+                            className="w-full py-2.5 rounded-full bg-[#12151C] hover:bg-[#1F2937] text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                           >
-                            <Flame className="w-3.5 h-3.5 text-cyan-glow" aria-hidden="true" />
-                            <span>{busy ? 'Memperbarui...' : 'Mulai Masak'}</span>
-                          </TactileButton>
-                        )}
-                        {isCooking && (
-                          <TactileButton
-                            variant="approve"
-                            disabled={busy}
-                            onClick={() => handleOrderStatus(order.id, 'SIAP')}
-                            className="w-full py-2.5 text-xs"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>{busy ? 'Memperbarui...' : 'Tandai Siap'}</span>
-                          </TactileButton>
-                        )}
-                        {isReady && (
-                          <div className="w-full py-2 rounded-full bg-emerald-bg text-emerald-text text-center text-xs font-semibold">
-                            Siap Disajikan ✓
-                          </div>
+                            <ReceiptText className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Lihat / Cetak Struk</span>
+                          </button>
+                        ) : (
+                          <>
+                            {isWaiting && (
+                              <TactileButton
+                                variant="primary"
+                                disabled={busy}
+                                onClick={() => handleOrderStatus(order.id, 'DIMASAK')}
+                                className="w-full py-2.5 text-xs"
+                              >
+                                <Flame className="w-3.5 h-3.5 text-cyan-glow" aria-hidden="true" />
+                                <span>{busy ? 'Memperbarui...' : 'Mulai Masak'}</span>
+                              </TactileButton>
+                            )}
+                            {isCooking && (
+                              <TactileButton
+                                variant="approve"
+                                disabled={busy}
+                                onClick={() => handleOrderStatus(order.id, 'SIAP')}
+                                className="w-full py-2.5 text-xs"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                <span>{busy ? 'Memperbarui...' : 'Tandai Siap'}</span>
+                              </TactileButton>
+                            )}
+                            {isReady && (
+                              <div className="w-full py-2 rounded-full bg-emerald-bg text-emerald-text text-center text-xs font-semibold">
+                                Siap Disajikan ✓
+                              </div>
+                            )}
+                          </>
                         )}
                       </div>
                     </BentoCard>
@@ -973,12 +1096,16 @@ export default function StorefrontPage() {
         )}
       </div>
 
-      {/* Add / Edit Menu Modal */}
+      {/* Add / Edit Item Modal */}
       <ModalDialog
         open={menuModalOpen}
         onClose={() => setMenuModalOpen(false)}
         titleId={menuModalTitleId}
-        title={menuForm.id ? 'Edit Menu & Stok' : 'Tambah Menu Baru'}
+        title={
+          menuForm.id
+            ? `Edit ${bizMeta.itemNoun} & Stok`
+            : `Tambah ${bizMeta.itemNoun} Baru`
+        }
         subtitle="Perubahan langsung tersimpan ke database SQLite dan tersinkron ke Kasir & Audit Margin."
       >
         <form onSubmit={handleSaveMenu} className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">

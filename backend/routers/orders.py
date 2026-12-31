@@ -17,6 +17,22 @@ from schemas import OrderCreateRequest, OrderOut, OrderStatusUpdateRequest
 router = APIRouter(prefix="/api/orders", tags=["POS Orders & Kitchen"])
 
 ALLOWED_PAYMENTS = {"QRIS", "TUNAI", "TRANSFER"}
+RETAIL_KEYWORDS = (
+    "kelontong",
+    "sembako",
+    "minimarket",
+    "warung modern",
+    "toko buah",
+    "fresh",
+    "retail",
+    "mart",
+    "umkm lainnya",
+)
+
+
+def _is_retail_business(business_type: str | None) -> bool:
+    lower = (business_type or "").lower()
+    return any(kw in lower for kw in RETAIL_KEYWORDS)
 
 
 @router.post("", response_model=OrderOut, status_code=status.HTTP_201_CREATED)
@@ -119,6 +135,9 @@ def create_order(
         prefix = "QRIS" if payment_method == "QRIS" else "TRF"
         payment_ref = f"{prefix}-{now.strftime('%m%d')}-{secrets.token_hex(3).upper()}"
 
+    is_retail = _is_retail_business(getattr(current_user, "business_type", None))
+    initial_order_status = "SIAP" if (is_retail and payment_status == "LUNAS") else "MENUNGGU"
+
     order = Order(
         user_id=current_user.id,
         order_code=order_code,
@@ -129,7 +148,7 @@ def create_order(
         cash_received=cash_received,
         change_amount=change_amount,
         total_amount=total_amount,
-        status="MENUNGGU",
+        status=initial_order_status,
         notes=payload.notes.strip() if payload.notes else None,
         created_at=now,
         updated_at=now,
@@ -169,6 +188,8 @@ def confirm_order_payment(
 
     if order.payment_status != "LUNAS":
         order.payment_status = "LUNAS"
+        if _is_retail_business(getattr(current_user, "business_type", None)):
+            order.status = "SIAP"
         order.updated_at = datetime.now(timezone.utc)
         db.commit()
         db.refresh(order)

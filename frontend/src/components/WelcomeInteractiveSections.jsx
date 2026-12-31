@@ -98,15 +98,15 @@ const PORTAL_CARDS = [
   },
   {
     id: 'potongan',
-    title: 'Potongan Aplikasi',
-    badgeA: 'Admin 6–8%',
-    badgeB: 'Admin 6–8%',
+    title: 'Admin Aplikasi',
+    badgeA: '6–8%',
+    badgeB: '6–8%',
     valA: 'Rp 1,12 Jt',
     valB: 'Rp 1,13 Jt',
-    ox: -145,
-    oy: 245,
-    dxEntry: -90,
-    dyEntry: 90,
+    ox: -210,
+    oy: 268,
+    dxEntry: -100,
+    dyEntry: 95,
     delay: 0.054,
     rotate: -3,
     floatDur: 5.1,
@@ -259,7 +259,7 @@ function ScrubWord({ word, index, total, progress }) {
 
 function PortalConvergeCard({
   card,
-  rawProgress,
+  cardProgress,
   vpScale,
   tickAlt,
   interactive = false,
@@ -275,38 +275,32 @@ function PortalConvergeCard({
   const cardWidth = vpScale < 0.6 ? 148 : vpScale < 0.85 ? 182 : 212;
 
   // Fluid Entry [0.145+d .. 0.30+d] -> Living Parallax [0.30+d .. 0.55] -> Converge [0.55 .. 0.77]
-  const rawX = useTransform(
-    rawProgress,
+  // Driven by 1 shared spring-smoothed progress (instead of 25 separate spring loops)
+  const x = useTransform(
+    cardProgress,
     [0.145 + d, 0.3 + d, 0.55, 0.77],
     [entryX, tx, tx * 0.93, 0]
   );
-  const rawY = useTransform(
-    rawProgress,
+  const y = useTransform(
+    cardProgress,
     [0.145 + d, 0.3 + d, 0.55, 0.77],
     [entryY, ty, ty * 0.92, 0]
   );
-  const rawScale = useTransform(
-    rawProgress,
+  const scale = useTransform(
+    cardProgress,
     [0.145 + d, 0.3 + d, 0.55, 0.77],
     [0.86, 1, 1, 0.44]
   );
-  const rawRotate = useTransform(
-    rawProgress,
+  const rotate = useTransform(
+    cardProgress,
     [0.145 + d, 0.3 + d, 0.55, 0.77],
     [card.rotate * 1.45, card.rotate, card.rotate * 0.85, 0]
   );
-  const rawOpacity = useTransform(
-    rawProgress,
+  const opacity = useTransform(
+    cardProgress,
     [0.145 + d, 0.23 + d, 0.71, 0.78],
     [0, 1, 0.92, 0]
   );
-
-  // Butter-smooth weightless spring physics per card
-  const x = useSpring(rawX, { stiffness: 90, damping: 22, mass: 0.8 });
-  const y = useSpring(rawY, { stiffness: 90, damping: 22, mass: 0.8 });
-  const scale = useSpring(rawScale, { stiffness: 90, damping: 22, mass: 0.8 });
-  const rotate = useSpring(rawRotate, { stiffness: 90, damping: 22, mass: 0.8 });
-  const opacity = useSpring(rawOpacity, { stiffness: 105, damping: 24, mass: 0.7 });
 
   const allowFloat = !paused && !reducedMotion;
 
@@ -319,7 +313,6 @@ function PortalConvergeCard({
         rotate,
         opacity,
         width: `${cardWidth}px`,
-        willChange: 'transform, opacity',
       }}
       className={`absolute z-20 ${interactive ? 'pointer-events-auto' : 'pointer-events-none'}`}
     >
@@ -329,16 +322,12 @@ function PortalConvergeCard({
       >
         <motion.article
           animate={
-            allowFloat
-              ? {
-                  y: [0, -card.floatAmpY, 0],
-                  rotateX: [-card.tiltX, card.tiltX, -card.tiltX],
-                  rotateY: [-card.tiltY, card.tiltY, -card.tiltY],
-                }
+            allowFloat && interactive
+              ? { y: [0, -card.floatAmpY, 0] }
               : undefined
           }
           transition={
-            allowFloat
+            allowFloat && interactive
               ? {
                   duration: card.floatDur,
                   repeat: Infinity,
@@ -346,8 +335,7 @@ function PortalConvergeCard({
                 }
               : undefined
           }
-          style={{ transformPerspective: 900 }}
-          className="rounded-[18px] bg-[#0D131F]/88 backdrop-blur-xl border border-white/14 hover:border-[#60A5FA]/45 p-3.5 sm:p-4 shadow-[0_20px_50px_-14px_rgba(0,0,0,0.75)] transition-colors duration-200"
+          className="rounded-[18px] bg-[#0D131F]/92 backdrop-blur-md border border-white/14 hover:border-[#60A5FA]/45 p-3.5 sm:p-4 shadow-[0_18px_40px_-14px_rgba(0,0,0,0.72)] transition-colors duration-200"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[10.5px] sm:text-[11px] font-medium text-white/68 truncate">
@@ -400,6 +388,7 @@ function PortalConnectorLine({ card, progress }) {
  */
 function UnifiedHeroPortalScrollytelling({
   heroCanvas,
+  renderHeroCanvas,
   renderHero,
   paused = false,
   reducedMotion = false,
@@ -408,6 +397,7 @@ function UnifiedHeroPortalScrollytelling({
   const inView = useInView(theaterRef, { amount: 0.03 });
   const [tickAlt, setTickAlt] = useState(false);
   const [heroInteractive, setHeroInteractive] = useState(true);
+  const [heroCanvasVisible, setHeroCanvasVisible] = useState(true);
   const [cardsInteractive, setCardsInteractive] = useState(false);
   const [vpScale, setVpScale] = useState(() =>
     typeof window !== 'undefined' ? Math.min(1, Math.max(0.42, window.innerWidth / 1180)) : 1
@@ -422,21 +412,24 @@ function UnifiedHeroPortalScrollytelling({
   }, []);
 
   useEffect(() => {
-    if (!inView) return undefined;
-    const id = setInterval(() => setTickAlt((v) => !v), 2200);
+    if (!inView || !cardsInteractive) return undefined;
+    const id = setInterval(() => setTickAlt((v) => !v), 2400);
     return () => clearInterval(id);
-  }, [inView]);
+  }, [inView, cardsInteractive]);
 
   const { scrollYProgress: rawProgress } = useScroll({
     target: theaterRef,
     offset: ['start start', 'end end'],
   });
   const smooth = useSpring(rawProgress, { stiffness: 100, damping: 24, mass: 0.65 });
+  const cardSmooth = useSpring(rawProgress, { stiffness: 90, damping: 22, mass: 0.8 });
 
   useMotionValueEvent(rawProgress, 'change', (v) => {
     const nextHero = v < 0.09;
+    const nextCanvas = v < 0.16;
     const nextCards = v >= 0.17 && v <= 0.64;
     setHeroInteractive((prev) => (prev === nextHero ? prev : nextHero));
+    setHeroCanvasVisible((prev) => (prev === nextCanvas ? prev : nextCanvas));
     setCardsInteractive((prev) => (prev === nextCards ? prev : nextCards));
   });
 
@@ -483,13 +476,13 @@ function UnifiedHeroPortalScrollytelling({
         id="portal-converge"
         className="sticky top-0 h-screen w-full overflow-hidden flex items-center justify-center bg-[#07090D]"
       >
-        {/* Phase 0 Background: Hero Dot-Matrix Floor */}
+        {/* Phase 0 Background: Hero Dot-Matrix Floor (auto-pauses once faded past Hero) */}
         <motion.div
           aria-hidden="true"
-          style={{ opacity: heroCanvasOpacity, willChange: 'opacity' }}
+          style={{ opacity: heroCanvasOpacity }}
           className="pointer-events-none absolute inset-0 z-0"
         >
-          {heroCanvas}
+          {renderHeroCanvas ? renderHeroCanvas({ active: heroCanvasVisible }) : heroCanvas}
         </motion.div>
 
         {/* Phase 1 Background: Deep Navy / Slate-Blue bottom radial atmosphere */}
@@ -570,7 +563,7 @@ function UnifiedHeroPortalScrollytelling({
           <PortalConvergeCard
             key={card.id}
             card={card}
-            rawProgress={rawProgress}
+            cardProgress={cardSmooth}
             vpScale={vpScale}
             tickAlt={tickAlt}
             interactive={cardsInteractive}
@@ -680,6 +673,7 @@ export function ConnectedModelSection() {
  */
 export function HeroToPortalTheater({
   heroCanvas,
+  renderHeroCanvas,
   renderHero,
   paused = false,
   reducedMotion = false,
@@ -691,7 +685,7 @@ export function HeroToPortalTheater({
           id="beranda"
           className="relative min-h-screen flex flex-col justify-between px-5 sm:px-8 pt-24 pb-12 overflow-hidden bg-[#07090D]"
         >
-          {heroCanvas}
+          {renderHeroCanvas ? renderHeroCanvas({ active: false }) : heroCanvas}
           <div className="relative z-10 flex-1 flex flex-col justify-between">
             {renderHero?.({ progress: null, disableFX: true })}
           </div>
@@ -704,6 +698,7 @@ export function HeroToPortalTheater({
   return (
     <UnifiedHeroPortalScrollytelling
       heroCanvas={heroCanvas}
+      renderHeroCanvas={renderHeroCanvas}
       renderHero={renderHero}
       paused={paused}
       reducedMotion={reducedMotion}
@@ -1235,10 +1230,10 @@ export function NodeGraphAndPedestalsSection({ paused = false, reducedMotion = f
               <AnimatePresence mode="wait">
                 <motion.div
                   key={activeNode.id}
-                  initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+                  initial={reducedMotion ? false : { opacity: 0.5, y: 5 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={reducedMotion ? undefined : { opacity: 0, y: -8 }}
-                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  exit={reducedMotion ? undefined : { opacity: 0.5, y: -4 }}
+                  transition={{ duration: 0.14, ease: 'easeOut' }}
                 >
                   <div className="mt-5 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5">

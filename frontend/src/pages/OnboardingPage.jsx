@@ -6,14 +6,13 @@ import BabariLogo from '../components/BabariLogo';
 import IngestionWorkbench from '../components/IngestionWorkbench';
 import { BentoCard, TactileButton, useToast } from '../components/MotionPrimitives';
 import { useAuth } from '../context/AuthContext';
+import {
+  ALL_BUSINESS_TYPES,
+  BUSINESS_TYPE_GROUPS,
+  getBusinessMeta,
+} from '../utils/businessProfile';
 
-const BUSINESS_TYPES = [
-  'Kopi & Minuman',
-  'Snack & Gorengan',
-  'Toko Buah & Fresh',
-  'Bakery & Kue',
-  'Resto / Katering',
-];
+const BUSINESS_TYPES = ALL_BUSINESS_TYPES.map((o) => o.value);
 
 export default function OnboardingPage() {
   const { user, updateGuardrails, refreshMe, logout } = useAuth();
@@ -147,7 +146,7 @@ export default function OnboardingPage() {
 
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor={typeId} className="text-xs font-semibold text-midnight-navy">
-                      Jenis Usaha F&amp;B
+                      Kategori Usaha UMKM
                     </label>
                     <select
                       id={typeId}
@@ -155,12 +154,19 @@ export default function OnboardingPage() {
                       onChange={(e) => setBusinessType(e.target.value)}
                       className="rounded-[12px] border border-light-outline-variant bg-white px-4 py-3 text-sm font-medium text-midnight-navy"
                     >
-                      {BUSINESS_TYPES.map((type) => (
-                        <option key={type} value={type}>
-                          {type}
-                        </option>
+                      {BUSINESS_TYPE_GROUPS.map((grp) => (
+                        <optgroup key={grp.groupLabel} label={grp.groupLabel}>
+                          {grp.options.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.value}
+                            </option>
+                          ))}
+                        </optgroup>
                       ))}
                     </select>
+                    <span className="text-[11px] text-light-on-surface-variant">
+                      {getBusinessMeta(businessType).modeBadge}
+                    </span>
                   </div>
 
                   <div className="flex flex-col gap-1.5">

@@ -19,6 +19,110 @@ from seed import DEMO_EMAIL, DEMO_SKUS
 from services.margin_engine import build_dashboard_summary, evaluate_sku
 
 OVERALL_COFFEE_INDEX_CHANGE_PCT = 3.2
+OVERALL_RETAIL_INDEX_CHANGE_PCT = 2.4
+
+_RETAIL_KEYWORDS = (
+    "kelontong",
+    "sembako",
+    "minimarket",
+    "warung modern",
+    "toko buah",
+    "fresh",
+    "retail",
+    "mart",
+    "umkm lainnya",
+)
+
+
+def _is_retail_user(user: User | None) -> bool:
+    if user is None:
+        return False
+    lower = (getattr(user, "business_type", None) or "").lower()
+    return any(kw in lower for kw in _RETAIL_KEYWORDS)
+
+
+_RETAIL_COMMODITIES: list[dict] = [
+    {
+        "commodity_code": "IDX-MNY",
+        "name": "Minyak Goreng Kemasan 2L (Grosir)",
+        "category": "Sembako & Kebutuhan Pokok",
+        "benchmark_price_idr": 34800.0,
+        "unit": "2L",
+        "weekly_change_pct": 2.8,
+        "monthly_change_pct": 4.1,
+        "early_warning_level": "WASPADA_RINGAN",
+        "note": "Kenaikan pasokan distribusi grosir moderat (+2.8%). Kenaikan distributor > +7% patut dinegosiasikan.",
+        "trend": [
+            ("Sen", 100.0),
+            ("Sel", 100.5),
+            ("Rab", 101.0),
+            ("Kam", 101.4),
+            ("Jum", 102.0),
+            ("Sab", 102.4),
+            ("Min", 102.8),
+        ],
+    },
+    {
+        "commodity_code": "IDX-BRS",
+        "name": "Beras Medium / Premium 5kg",
+        "category": "Sembako & Kebutuhan Pokok",
+        "benchmark_price_idr": 72500.0,
+        "unit": "5kg",
+        "weekly_change_pct": 2.4,
+        "monthly_change_pct": 3.6,
+        "early_warning_level": "NORMAL",
+        "note": "Harga beras grosir nasional naik tipis +2.4% minggu ini.",
+        "trend": [
+            ("Sen", 100.0),
+            ("Sel", 100.4),
+            ("Rab", 100.8),
+            ("Kam", 101.2),
+            ("Jum", 101.6),
+            ("Sab", 102.0),
+            ("Min", 102.4),
+        ],
+    },
+    {
+        "commodity_code": "IDX-GLP",
+        "name": "Gula Pasir Kemasan 1kg",
+        "category": "Sembako & Kebutuhan Pokok",
+        "benchmark_price_idr": 17200.0,
+        "unit": "kg",
+        "weekly_change_pct": 1.6,
+        "monthly_change_pct": 2.3,
+        "early_warning_level": "STABIL",
+        "note": "Pasokan gula retail stabil dengan fluktuasi ringan.",
+        "trend": [
+            ("Sen", 100.0),
+            ("Sel", 100.2),
+            ("Rab", 100.5),
+            ("Kam", 100.8),
+            ("Jum", 101.1),
+            ("Sab", 101.4),
+            ("Min", 101.6),
+        ],
+    },
+    {
+        "commodity_code": "IDX-TLR",
+        "name": "Telur Ayam Ras & Rokok/FMCG Grosir",
+        "category": "FMCG & Harian",
+        "benchmark_price_idr": 28400.0,
+        "unit": "kg",
+        "weekly_change_pct": 3.1,
+        "monthly_change_pct": 4.9,
+        "early_warning_level": "WASPADA_RINGAN",
+        "note": "Harga grosir harian dan produk FMCG bergerak naik +3.1%.",
+        "trend": [
+            ("Sen", 100.0),
+            ("Sel", 100.6),
+            ("Rab", 101.1),
+            ("Kam", 101.7),
+            ("Jum", 102.2),
+            ("Sab", 102.7),
+            ("Min", 103.1),
+        ],
+    },
+]
 
 _MARKET_COMMODITIES: list[dict] = [
     {
@@ -256,9 +360,13 @@ def apply_admin_hike(
 
 def get_market_index(db: Session, user: User | None = None) -> MarketIndexResponse:
     """
-    Return Layer 2 external commodity trends plus Layer 1 vs Layer 2 early-warning
-    comparisons for any SKU whose supplier HPP increased beyond market norms.
+    Return Layer 2 external commodity trends (adaptive for Retail/Kelontong vs F&B)
+    plus Layer 1 vs Layer 2 early-warning comparisons for supplier HPP hikes.
     """
+    is_retail = _is_retail_user(user)
+    source_list = _RETAIL_COMMODITIES if is_retail else _MARKET_COMMODITIES
+    overall_pct = OVERALL_RETAIL_INDEX_CHANGE_PCT if is_retail else OVERALL_COFFEE_INDEX_CHANGE_PCT
+
     commodities = [
         CommodityIndexItem(
             commodity_code=item["commodity_code"],
@@ -275,7 +383,7 @@ def get_market_index(db: Session, user: User | None = None) -> MarketIndexRespon
                 for day, val in item["trend"]
             ],
         )
-        for item in _MARKET_COMMODITIES
+        for item in source_list
     ]
 
     alerts: list[InternalVsMarketAlert] = []
@@ -320,7 +428,7 @@ def get_market_index(db: Session, user: User | None = None) -> MarketIndexRespon
                 )
 
     return MarketIndexResponse(
-        overall_coffee_index_change_pct=OVERALL_COFFEE_INDEX_CHANGE_PCT,
+        overall_coffee_index_change_pct=overall_pct,
         updated_at=datetime.now(timezone.utc),
         commodities=commodities,
         internal_vs_market_alerts=alerts,
